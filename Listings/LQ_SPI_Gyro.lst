@@ -1,0 +1,288 @@
+C251 COMPILER V5.60.0,  LQ_SPI_Gyro                                                        13/07/24  23:46:38  PAGE 1   
+
+
+C251 COMPILER V5.60.0, COMPILATION OF MODULE LQ_SPI_Gyro
+OBJECT MODULE PLACED IN .\Objects\LQ_SPI_Gyro.obj
+COMPILER INVOKED BY: E:\Keil_v5\C251\BIN\C251.EXE LQ_lib\app\LQ_SPI_Gyro.c XSMALL INTR2 BROWSE INCDIR(.\user;.\LQ_lib\ap
+                    -p;.\LQ_lib\ddc;.\LQ_lib\driver) DEBUG PRINT(.\Listings\LQ_SPI_Gyro.lst) TABS(2) OBJECT(.\Objects\LQ_SPI_Gyro.obj) 
+
+stmt  level    source
+
+    1          /*LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL
+    2           ï¿½ï¿½Æ½    Ì¨ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ü¿Æ¼ï¿½STC32G12K128 LQFP64ï¿½ï¿½ï¿½Ä°ï¿½
+    3           ï¿½ï¿½ï¿½ï¿½    Ð´ï¿½ï¿½chiusir
+    4           ï¿½ï¿½E-mail  ï¿½ï¿½chiusir@163.com
+    5           ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½æ±¾ï¿½ï¿½V1.1 ï¿½ï¿½È¨ï¿½ï¿½ï¿½Ð£ï¿½ï¿½ï¿½Î»Ê¹ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ïµï¿½ï¿½È¨
+    6           ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Â¡ï¿½2023ï¿½ï¿½11ï¿½ï¿½20ï¿½ï¿½
+    7           ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ï?ï¿½Î¿ï¿½ï¿½ï¿½ï¿½Ðµï¿½Ö·ï¿½ï¿½
+    8           ï¿½ï¿½ï¿½ï¿½    Õ¾ï¿½ï¿½http://www.lqist.cn
+    9           ï¿½ï¿½ï¿½Ô±ï¿½ï¿½ï¿½ï¿½Ì¡ï¿½http://longqiu.taobao.com
+   10           ------------------------------------------------
+   11           ï¿½ï¿½IDEï¿½ï¿½STC32
+   12           ï¿½ï¿½Target ï¿½ï¿½ keil5.2ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+   13           ï¿½ï¿½SYS PLLï¿½ï¿½ 35MHzÊ¹ï¿½ï¿½ï¿½Ú²ï¿½ï¿½ï¿½ï¿½ï¿½Í¨ï¿½ï¿½
+   14          =================================================================
+   15          stc-ispï¿½ï¿½ï¿½ï¿½Ê±, Ñ¡ï¿½ï¿½Ê±ï¿½ï¿½ 35MHZ
+   16          QQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQ*/
+   17          
+   18          #include "include.h"
+   19          
+   20          #define MPU_ADDR 0x68 // SPIÐ´ï¿½ï¿½Ê±ï¿½Äµï¿½Ö·ï¿½Ö½ï¿½ï¿½ï¿½ï¿½Ý£ï¿½+1Îªï¿½ï¿½È¡
+   21          
+   22          unsigned char SPI_ICM20602 = 0;
+   23          unsigned char SPI_ICM20689 = 0;
+   24          unsigned char SPI_MPU9250 = 0;
+   25          unsigned char SPI_ICM42605 = 0;
+   26          unsigned char SPI_errorid = 0;
+   27          
+   28          unsigned char Gyro_ID_SPI = 0;
+   29          
+   30          unsigned char Gyro_Read_Byte_SPI(unsigned char reg);
+   31          
+   32          signed short aacx_spi, aacy_spi, aacz_spi;    // ï¿½ï¿½ï¿½Ù¶È´ï¿½ï¿½ï¿½ï¿½ï¿½Ô­Ê¼ï¿½ï¿½ï¿½ï¿½
+   33          signed short gyrox_spi, gyroy_spi, gyroz_spi; // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ô­Ê¼ï¿½ï¿½ï¿½ï¿½
+   34          short magx_spi, magy_spi, magz_spi;
+   35          
+   36          float GYRO_Speed_X = 0; // ï¿½ï¿½ï¿½ï¿½ï¿½Ç¼ï¿½ï¿½ï¿½ï¿½ï¿½Ù¶ï¿?
+   37          float GYRO_Speed_Y = 0; // ï¿½ï¿½ï¿½ï¿½ï¿½Ç¼ï¿½ï¿½ï¿½ï¿½ï¿½Ù¶ï¿?
+   38          float GYRO_Speed_Z = 0; // ï¿½ï¿½ï¿½ï¿½ï¿½Ç¼ï¿½ï¿½ï¿½ï¿½ï¿½Ù¶ï¿?
+   39          float GYRO_Ang_X = 0;   // ï¿½ï¿½ï¿½ï¿½ï¿½Ç»ï¿½ï¿½Ö½Ç¶ï¿½
+   40          float GYRO_Ang_Y = 0;   // ï¿½ï¿½ï¿½ï¿½ï¿½Ç»ï¿½ï¿½Ö½Ç¶ï¿½
+   41          float GYRO_Ang_Z = 0;   // ï¿½ï¿½ï¿½ï¿½ï¿½Ç»ï¿½ï¿½Ö½Ç¶ï¿½
+   42          float ACCEL_Ang_X = 0;  // ï¿½ï¿½ï¿½Ù¶È¼Æ·ï¿½ï¿½ï¿½ï¿½Ð½Ç¶ï¿½Öµ
+   43          float ACCEL_Ang_Y = 0;  // ï¿½ï¿½ï¿½Ù¶È¼Æ·ï¿½ï¿½ï¿½ï¿½Ð½Ç¶ï¿½Öµ
+   44          float ACCEL_Ang_Z = 0;  // ï¿½ï¿½ï¿½Ù¶È¼Æ·ï¿½ï¿½ï¿½ï¿½Ð½Ç¶ï¿½Öµ
+   45          float ACC_GYRO_Ang_Y = 0;
+   46          float temp_p = 0;
+   47          
+   48          // ï¿½Ç¾ï¿½ï¿½ó¿¨¶ï¿½ï¿½ï¿½ï¿½Ë²ï¿½ï¿½ï¿½ï¿½ï¿½Ð©ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ã¸ï¿½
+   49          float Peried = 1 / 185.0; // 150      //ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+   50          float KalmanGain = 1.5;   // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½1.5
+   51          float Q = 2;              // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½2.0    Ô½Ð¡ï¿½ï¿½ï¿½ï¿½Ô½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ù¼ï¿½ï¿½
+             -Ù¶È¼ï¿½Ô½ï¿½ï¿½Ô½Æ½ï¿½ï¿½   2.5
+   52          float R = 1.1;            // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½5000.0 Ô½Ð¡ï¿½ï¿½ï¿½Ù¼ï¿½ï¿½Ù¶È¼ï¿½Ô½ï¿½ï¿½         
+             -  3
+   53          float g_AngleOfCar;
+   54          
+   55          /**
+   56           * @brief   ï¿½ï¿½È¡ï¿½ï¿½ï¿½ï¿½ï¿½Çµï¿½ï¿½è±¸ID
+C251 COMPILER V5.60.0,  LQ_SPI_Gyro                                                        13/07/24  23:46:38  PAGE 2   
+
+   57           *
+   58           * @param   void
+   59           *
+   60           * @retur   void
+   61           *
+   62           * @note
+   63           *
+   64           * @see      Gyro_Chose();
+   65           *
+   66           * @date     2021/7/12 ï¿½ï¿½ï¿½ï¿½Ò»
+   67           */
+   68          unsigned char Gyro_Chose_SPI(void)
+   69          {
+   70   1          Gyro_ID_SPI = Gyro_Read_Byte_SPI(WHO_AM_I);
+   71   1          switch (Gyro_ID_SPI)
+   72   1          {
+   73   2          case 0x12:
+   74   2              SPI_ICM20602 = 1;
+   75   2              break;
+   76   2          case 0x71:
+   77   2              SPI_MPU9250 = 1;
+   78   2              break;
+   79   2          case 0x98:
+   80   2              SPI_ICM20689 = 1;
+   81   2              break;
+   82   2          case 0x42:
+   83   2              SPI_ICM42605 = 1;
+   84   2              break;
+   85   2          default:
+   86   2              SPI_errorid = 1;
+   87   2              return Gyro_ID_SPI;
+   88   2          }
+   89   1          return Gyro_ID_SPI;
+   90   1      }
+   91          
+   92          unsigned char Gyro_Read_Byte_SPI(unsigned char reg)
+   93          {
+   94   1          uint8 buff[2];
+   95   1          buff[0] = reg | 0x80; // ï¿½È·ï¿½ï¿½Í¼Ä´ï¿½ï¿½ï¿½
+   96   1      
+   97   1          Soft_SPI_ReadWriteNbyte(buff, 2);
+   98   1      
+   99   1          return buff[1];
+  100   1      }
+  101          
+  102          void ICM_Read_Len(uint8_t reg, uint8_t len, uint8_t *buf)
+  103          {
+  104   1          buf[0] = reg | 0x80;
+  105   1          /* Ð´ï¿½ï¿½Òªï¿½ï¿½ï¿½Ä¼Ä´ï¿½ï¿½ï¿½ï¿½ï¿½Ö· */
+  106   1          Soft_SPI_ReadWriteNbyte(buf, len + 1);
+  107   1      }
+  108          
+  109          void Gyro_Write_Byte_SPI(uint8_t reg, uint8_t value)
+  110          {
+  111   1          uint8_t buff[2];
+  112   1      
+  113   1          buff[0] = reg;   // ï¿½È·ï¿½ï¿½Í¼Ä´ï¿½ï¿½ï¿½
+  114   1          buff[1] = value; // ï¿½Ù·ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+  115   1      
+  116   1          Soft_SPI_ReadWriteNbyte(buff, 2); // ï¿½ï¿½ï¿½ï¿½buffï¿½ï¿½ï¿½ï¿½ï¿½Ý£ï¿½ï¿½ï¿½ï¿½É¼ï¿½ï¿½ï¿½ buffï¿½
+             -ï¿½
+  117   1      }
+  118          
+  119          unsigned char Gyro_Get_Raw_data_SPI(short *ax, short *ay, short *az, short *gx, short *gy, short *gz)
+  120          {
+  121   1          unsigned char buf[15];
+C251 COMPILER V5.60.0,  LQ_SPI_Gyro                                                        13/07/24  23:46:38  PAGE 3   
+
+  122   1          ICM_Read_Len(ICM_ACCEL_XOUTH_REG, 14, buf);
+  123   1      
+  124   1          *ax = ((uint16)buf[1] << 8) | buf[2];
+  125   1          *ay = ((uint16)buf[3] << 8) | buf[4];
+  126   1          *az = ((uint16)buf[5] << 8) | buf[6];
+  127   1          *gx = ((uint16)buf[9] << 8) | buf[10];
+  128   1          *gy = ((uint16)buf[11] << 8) | buf[12];
+  129   1          *gz = ((uint16)buf[13] << 8) | buf[14];
+  130   1          return 0;
+  131   1      }
+  132          // ï¿½ï¿½ï¿½ï¿½Ä¸ï¿½ï¿½IMUï¿½ï¿½ï¿½ï¿½ï¿½Ç½Ó¿Ú£ï¿½ï¿½ï¿½ï¿½ï¿½spiï¿½ï¿½ï¿½ï¿½ï¿½ï¿½20602ï¿½ï¿½20689  Ê¹ï¿
+             -½ï¿½Ê±ï¿½ï¿½Òªï¿½ï¿½ï¿½Ã½Ó¿Úµï¿½3v3ï¿½ï¿½ï¿½ÅºÍ°ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½3v3ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+  133          void KalmanFilter(void);
+  134          void Test_SPI_Gyro(void)
+  135          {
+  136   1          // signed short accelerat_X, accelerat_Y, accelerat_Z;
+  137   1          // signed short gyro_X, gyro_Y, gyro_Z;
+  138   1          unsigned char res;
+  139   1          char txt[30];
+  140   1          float angle_z = 0;
+  141   1          float delta_t = 0.02;
+  142   1          int init_gz = 0;
+  143   1      
+  144   1          Soft_SPI_Init();
+  145   1      
+  146   1          delayms(500);
+  147   1          OLED_Init(); // LCD³õÊ¼»¯
+  148   1          OLED_CLS();  // LCDÇåÆÁ
+  149   1      
+  150   1          res = Gyro_Chose_SPI();
+  151   1          OLED_P14x16Str(8, 0, (unsigned char *)"±±¾©ÁúÇñÖÇÄÜ¿Æ¼¼"); // ×Ö·û´®ÏÔÊ¾
+  152   1          sprintf(txt, "ID:0X%2x", res);
+  153   1          OLED_P6x8Str(70, 2, txt); // ×Ö·û´®ÏÔÊ¾
+  154   1          if (res == 0xff)
+  155   1          {
+  156   2              sprintf(txt, "Gyro init error", res);
+  157   2              OLED_P6x8Str(5, 4, txt); // ×Ö·û´®ÏÔÊ¾
+  158   2              while (1)
+  159   2                  ;
+  160   2          }
+  161   1      
+  162   1          Gyro_Write_Byte_SPI(ICM_PWR_MGMT1_REG, 0X80); // ¸´Î»
+  163   1          //delayms(100);                                 // ÑÓÊ±100ms
+  164   1          Gyro_Write_Byte_SPI(ICM_PWR_MGMT1_REG, 0X00); // »½ÐÑ
+  165   1          //delayms(100);                                 // ÑÓÊ±100ms
+  166   1      
+  167   1          Gyro_Write_Byte_SPI(ICM_GYRO_CFG_REG, 3 << 3);        // ÉèÖÃÍÓÂÝÒÇÂúÁ¿³Ì·¶Î§
+  168   1          Gyro_Write_Byte_SPI(ICM_ACCEL_CFG_REG, 1 << 3);       // ÉèÖÃ¼ÓËÙ¶È´«¸ÐÆ÷ÂúÁ¿³Ì·¶Î§
+  169   1          Gyro_Write_Byte_SPI(ICM_SAMPLE_RATE_REG, 1000 / 999); // ÉèÖÃÊý×ÖµÍÍ¨ÂË²¨Æ÷
+  170   1          Gyro_Write_Byte_SPI(ICM_CFG_REG, 1);                  // ÉèÖÃÊý×ÖµÍÍ¨ÂË²¨Æ÷
+  171   1          Gyro_Write_Byte_SPI(ICM_CFG_REG, 0x02);               // ÉèÖÃÊý×ÖµÍÍ¨ÂË²¨Æ÷   98hz
+  172   1          Gyro_Write_Byte_SPI(ICM_INT_EN_REG, 0X00);            // ¹Ø±ÕËùÓÐÖÐ¶Ï
+  173   1          Gyro_Write_Byte_SPI(ICM_USER_CTRL_REG, 0X00);         // I2CÖ÷Ä£Ê½¹Ø±Õ
+  174   1          Gyro_Write_Byte_SPI(ICM_PWR_MGMT1_REG, 0X01);         // ÉèÖÃCLKSEL,PLL XÖáÎª²Î¿¼
+  175   1          Gyro_Write_Byte_SPI(ICM_PWR_MGMT2_REG, 0X00);         // ¼ÓËÙ¶ÈÓëÍÓÂÝÒÇ¶¼¹¤×÷
+  176   1      
+  177   1          while (1)
+  178   1          {
+  179   2              Gyro_Get_Raw_data_SPI(&aacx, &aacy, &aacz, &gyrox, &gyroy, &gyroz);
+  180   2              sprintf((char *)txt, "ax:%06d", aacx);
+  181   2              OLED_P6x8Str(0, 2, txt);
+  182   2              sprintf((char *)txt, "ay:%06d", aacy);
+  183   2              OLED_P6x8Str(0, 3, txt);
+  184   2              sprintf((char *)txt, "az:%06d", aacz);
+  185   2              OLED_P6x8Str(0, 4, txt);
+  186   2              sprintf((char *)txt, "gx:%06d", gyrox);
+C251 COMPILER V5.60.0,  LQ_SPI_Gyro                                                        13/07/24  23:46:38  PAGE 4   
+
+  187   2              OLED_P6x8Str(0, 5, txt);
+  188   2              sprintf((char *)txt, "gy:%06d", gyroy);
+  189   2              OLED_P6x8Str(0, 6, txt);
+  190   2              sprintf((char *)txt, "gz:%06d", gyroz);
+  191   2              OLED_P6x8Str(0,7, txt);
+  192   2             //  printf("ax:%d,ay:%d,az:%d,gx:%d,gy:%d,gz:%d \n", aacx, aacy, aacz, gyrox, gyroy, gyroz);
+  193   2              printf("%d \n",gyroz);
+  194   2              angle_z +=  delta_t * gyroz *0.001 * 180 / 3.14;
+  195   2              printf("%f \n",angle_z);
+  196   2              delayms(20);
+  197   2              
+  198   2          }
+  199   1      }
+  200          
+  201          /**
+  202           * @file    ï¿½Ç¾ï¿½ï¿½ó¿¨¶ï¿½ï¿½ï¿½ï¿½Ë²ï¿½
+  203           * @note        ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ù¶ï¿½g_fAngleSpeed[0]ï¿½ï¿½ï¿½Ç¶ï¿½g_fAngleOfAcce
+  204           * @note        ï¿½Ãµï¿½È«ï¿½Ö±ï¿½ï¿½ï¿½g_AngleOfCar
+  205           * @date
+  206           */
+  207          void KalmanFilter(void)
+  208          {
+  209   1          // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ë²ï¿½ï¿½Ö²ï¿½ï¿½ï¿½ï¿½ï¿½
+  210   1          static float Priori_Estimation = 0;     // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿?
+  211   1          static float Posterior_Estimation = 0;  // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿?
+  212   1          static float Priori_Convariance = 0;    // ï¿½ï¿½ï¿½é·½ï¿½ï¿½
+  213   1          static float Posterior_Convariance = 0; // ï¿½ï¿½ï¿½é·½ï¿½ï¿½
+  214   1      
+  215   1          // yl_IIC_LSM60DSR_Read(&Acc_X,&Acc_Y,&Acc_Z,&Gyro_X,&Gyro_Y,&Gyro_Z);
+  216   1          GYRO_Speed_Y = (float)((gyrox) * 0.00032); // ×ªï¿½ï¿½Ïµï¿½ï¿½0.00018ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½   0.000
+             -15
+  217   1          GYRO_Ang_Y += GYRO_Speed_Y;                // ï¿½ï¿½ï¿½Ö½Ç¶ï¿½
+  218   1          ACCEL_Ang_Y = atan2((float)aacz, (float)aacy) * (180.0 / 3.1415);
+  219   1          temp_p = (ACCEL_Ang_Y - GYRO_Ang_Y) * 0.025; // ï¿½Úºï¿½Ïµï¿½ï¿½  //0.025
+  220   1          GYRO_Ang_Y = GYRO_Ang_Y + temp_p;
+  221   1          ACC_GYRO_Ang_Y = GYRO_Ang_Y;
+  222   1      
+  223   1          // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ë²ï¿½
+  224   1          // 1.Ê±ï¿½ï¿½ï¿½ï¿½ï¿?(Ô¤ï¿½ï¿½) : X(k|k-1) = A(k,k-1)*X(k-1|k-1) + B(k)*u(k)
+  225   1          Priori_Estimation = Posterior_Estimation + GYRO_Speed_Y * Peried; // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Æ£ï¿½ï¿½ï¿½ï¿½
+             -Ö»ï¿½Ã½Ç¶ï¿½     //g_fAngleSpeed[0]
+  226   1          // 2.ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ð­ï¿½ï¿½ï¿½ï¿½  : P(k|k-1) = A(k,k-1)*P(k-1|k-1)*A(k,k-1)'+Q(k)
+  227   1          Priori_Convariance = (float)sqrt(Posterior_Convariance * Posterior_Convariance + Q * Q);
+  228   1      
+  229   1          //  ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Æ£ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿?
+  230   1          // 1.ï¿½ï¿½ï¿½ã¿¨ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½  : K(k) = P(k|k-1)*H(k)' / (H(k)*P(k|k-1)*H(k)' + R(k)) /
+  231   1          KalmanGain = (float)sqrt(Priori_Convariance * Priori_Convariance / (Priori_Convariance * Priori_Conva
+             -riance + R * R));
+  232   1          // 2.ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½(Ð£ï¿½ï¿½): X(k|k) = X(k|k-1)+K(k)*(Z(k)-H(k)*X(k|k-1))
+  233   1          Posterior_Estimation = Priori_Estimation + KalmanGain * (GYRO_Ang_Y - Priori_Estimation); /////g_fAng
+             -leOfAcce
+  234   1          // 3.ï¿½ï¿½ï¿½Âºï¿½ï¿½ï¿½Ð­ï¿½ï¿½ï¿½ï¿½  : P(k|k) =ï¿½ï¿½I-K(k)*H(k)ï¿½ï¿½*P(k|k-1)
+  235   1          Posterior_Convariance = (float)sqrt((1 - KalmanGain) * Priori_Convariance * Priori_Convariance);
+  236   1          // ï¿½Ãµï¿½ï¿½ï¿½ï¿½Õ½Ç¶ï¿½
+  237   1          g_AngleOfCar = Posterior_Estimation;
+  238   1      }
+
+
+Module Information          Static   Overlayable
+------------------------------------------------
+  code size            =      1101     ------
+  ecode size           =    ------     ------
+  data size            =    ------     ------
+  idata size           =    ------     ------
+  pdata size           =    ------     ------
+  xdata size           =    ------     ------
+  xdata-const size     =    ------     ------
+C251 COMPILER V5.60.0,  LQ_SPI_Gyro                                                        13/07/24  23:46:38  PAGE 5   
+
+  edata size           =       104         70
+  bit size             =    ------     ------
+  ebit size            =    ------     ------
+  bitaddressable size  =    ------     ------
+  ebitaddressable size =    ------     ------
+  far data size        =    ------     ------
+  huge data size       =    ------     ------
+  const size           =    ------     ------
+  hconst size          =       282     ------
+End of Module Information.
+
+
+C251 COMPILATION COMPLETE.  0 WARNING(S),  0 ERROR(S)

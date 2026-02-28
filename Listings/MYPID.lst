@@ -1,0 +1,163 @@
+C251 COMPILER V5.60.0,  MYPID                                                              13/07/24  23:46:39  PAGE 1   
+
+
+C251 COMPILER V5.60.0, COMPILATION OF MODULE MYPID
+OBJECT MODULE PLACED IN .\Objects\MYPID.obj
+COMPILER INVOKED BY: E:\Keil_v5\C251\BIN\C251.EXE LQ_lib\app\MYPID.c XSMALL INTR2 BROWSE INCDIR(.\user;.\LQ_lib\app;.\LQ
+                    -_lib\ddc;.\LQ_lib\driver) DEBUG PRINT(.\Listings\MYPID.lst) TABS(2) OBJECT(.\Objects\MYPID.obj) 
+
+stmt  level    source
+
+    1          #include <Mypid.h>
+    2          #include "include.h"
+    3          /*************************************************************************
+    4           *  函数名称：float constrain_float(float amt, float low, float high)
+    5           *  功能说明：限幅函数
+    6           *  参数说明：
+    7           * @param    amt   ： 参数
+    8           * @param    low   ： 最低值
+    9           * @param    high  ： 最高值
+   10           *  函数返回：无
+   11           *  修改时间：2020年4月1日
+   12           *  备    注：
+   13           *************************************************************************/
+   14          float constrain_float(float amt, float low, float high)
+   15          {
+   16   1          return ((amt) < (low) ? (low) : ((amt) > (high) ? (high) : (amt)));
+   17   1      }
+   18          
+   19          // pid参数初始化函数
+   20          void PidInit(pid_param_t *pid)
+   21          {
+   22   1          pid->kp = 0;
+   23   1          pid->ki = 0;
+   24   1          pid->kd = 0;
+   25   1          pid->imax = 0;
+   26   1          pid->out_p = 0;
+   27   1          pid->out_i = 0;
+   28   1          pid->out_d = 0;
+   29   1          pid->out = 0;
+   30   1          pid->integrator = 0;
+   31   1          pid->last_error = 0;
+   32   1          pid->last_derivative = 0;
+   33   1          pid->last_t = 0;
+   34   1      }
+   35          
+   36          /*************************************************************************
+   37           *  函数名称：float constrain_float(float amt, float low, float high)
+   38           *  功能说明：pid位置式控制器输出
+   39           *  参数说明：
+   40           * @param    pid     pid参数
+   41           * @param    error   pid输入误差
+   42           *  函数返回：PID输出结果
+   43           *  修改时间：2020年4月1日
+   44           *  备    注：
+   45           *************************************************************************/
+   46          float PidLocCtrl(pid_param_t *pid, float error)
+   47          {
+   48   1          /* 累积误差 */
+   49   1          pid->integrator += error;
+   50   1      
+   51   1          /* 误差限幅 */
+   52   1          constrain_float(pid->integrator, -pid->imax, pid->imax);
+   53   1      
+   54   1          pid->out_p = pid->kp * error;
+   55   1          pid->out_i = pid->ki * pid->integrator;
+   56   1          pid->out_d = pid->kd * (error - pid->last_error);
+   57   1      
+   58   1          pid->last_error = error;
+C251 COMPILER V5.60.0,  MYPID                                                              13/07/24  23:46:39  PAGE 2   
+
+   59   1      
+   60   1          pid->out = pid->out_p + pid->out_i + pid->out_d;
+   61   1      
+   62   1          return pid->out;
+   63   1      }
+   64          /*************************************************************************
+   65           *  函数名称：float constrain_float(float amt, float low, float high)
+   66           *  功能说明：pid增量式控制器输出
+   67           *  参数说明：
+   68           * @param    pid     pid参数
+   69           * @param    error   pid输入误差
+   70           *  函数返回：PID输出结果   注意输出结果已经包涵了上次结果
+   71           *  修改时间：2020年4月1日
+   72           *  备    注：
+   73           *************************************************************************/
+   74          float PidIncCtrl(pid_param_t *pid, float error)
+   75          {
+   76   1      
+   77   1          pid->out_p = pid->kp * (error - pid->last_error);
+   78   1          pid->out_i = pid->ki * error;
+   79   1          pid->out_d = pid->kd * ((error - pid->last_error) - pid->last_derivative);
+   80   1          pid->last_derivative = error - pid->last_error;
+   81   1          pid->last_error = error;
+   82   1      
+   83   1          pid->out += pid->out_p + pid->out_i + pid->out_d;
+   84   1      
+   85   1          return pid->out;
+   86   1      }
+   87          /*************************************************************************
+   88           *  函数名称：void PID_ParamConstrain(pid_param_t * pid)
+   89           *  功能说明：pid参数限制范围函数
+   90           *  参数说明：
+   91           * @param    pid     pid参数
+   92           *  函数返回：PID输出结果   注意输出结果已经包涵了上次结果
+   93           *  修改时间：2023年2月25日
+   94           *  备    注：
+   95           *************************************************************************/
+   96          void PID_ParamConstrain(pid_param_t *pid)
+   97          {
+   98   1          if (pid->kp < 0)
+   99   1              pid->kp = 0;
+  100   1          if (pid->ki < 0)
+  101   1              pid->ki = 0;
+  102   1          if (pid->kd < 0)
+  103   1              pid->kd = 0;
+  104   1      }
+  105          /*************************************************************************
+  106           *  函数名称：void PID_Clear(pid_param_t * pid)
+  107           *  功能说明：速度停止后，PID控制器各项清零
+  108           *  参数说明：
+  109           * @param    pid     pid参数
+  110           *  函数返回：无
+  111           *  修改时间：2023年2月26日
+  112           *  备    注：
+  113           *************************************************************************/
+  114          void PID_Clear(pid_param_t *pid)
+  115          {
+  116   1          pid->imax = 0;
+  117   1          pid->out_p = 0;
+  118   1          pid->out_i = 0;
+  119   1          pid->out_d = 0;
+  120   1          pid->out = 0;
+  121   1          pid->integrator = 0;
+  122   1          pid->last_error = 0;
+  123   1          pid->last_derivative = 0;
+  124   1          pid->last_t = 0;
+C251 COMPILER V5.60.0,  MYPID                                                              13/07/24  23:46:39  PAGE 3   
+
+  125   1      }
+
+
+Module Information          Static   Overlayable
+------------------------------------------------
+  code size            =       686     ------
+  ecode size           =    ------     ------
+  data size            =    ------     ------
+  idata size           =    ------     ------
+  pdata size           =    ------     ------
+  xdata size           =    ------     ------
+  xdata-const size     =    ------     ------
+  edata size           =    ------          8
+  bit size             =    ------     ------
+  ebit size            =    ------     ------
+  bitaddressable size  =    ------     ------
+  ebitaddressable size =    ------     ------
+  far data size        =    ------     ------
+  huge data size       =    ------     ------
+  const size           =    ------     ------
+  hconst size          =    ------     ------
+End of Module Information.
+
+
+C251 COMPILATION COMPLETE.  0 WARNING(S),  0 ERROR(S)

@@ -1,0 +1,972 @@
+C251 COMPILER V5.60.0,  Inductor                                                           14/07/24  00:20:08  PAGE 1   
+
+
+C251 COMPILER V5.60.0, COMPILATION OF MODULE Inductor
+OBJECT MODULE PLACED IN .\Objects\Inductor.obj
+COMPILER INVOKED BY: E:\Keil_v5\C251\BIN\C251.EXE Inductor.c XSMALL INTR2 BROWSE INCDIR(.\user;.\LQ_lib\app;.\LQ_lib\ddc
+                    -;.\LQ_lib\driver) DEBUG PRINT(.\Listings\Inductor.lst) TABS(2) OBJECT(.\Objects\Inductor.obj) 
+
+stmt  level    source
+
+    1          #include "include.h"
+    2          
+    3          int pwm_l, pwm_r;
+    4          short dir_temp = 56;
+    5          int MotorDuty1 = 0;
+    6          int MotorDuty2 = 0;
+    7          int count = 0;
+    8          int speed_error;
+    9          int L_rpm, R_rpm, current_speed, target_speed = 90;
+   10          int speed = 0;
+   11          int sudu_l = 30; // hongdingyi
+   12          int sudu_r = 90;
+   13          float angle = 0;
+   14          float L_Angle = 170, R_Angle = 170;
+   15          int dis_count = 0;
+   16          int distanse = 0;
+   17          
+   18          int16 Inductor[4];
+   19          int16 value[4][4] = {0};
+   20          int16 left_V;
+   21          int16 left_P;
+   22          int16 right_V;
+   23          int16 right_P;
+   24          int16 sum_V;
+   25          int16 sum_P;
+   26          
+   27          float Error_V;
+   28          float Error_P;
+   29          float dir_Ki = 0.4;
+   30          float gy_Error = 0;
+   31          float last_gy_Error = 0;
+   32          float Giint = 0;
+   33          float dir_KP = 1.5;
+   34          float last_error = 0;
+   35          float PWM;
+   36          
+   37          uint8_t key_flag = 1; // ��?���?�??
+   38          unsigned char dis_buff[2];
+   39          uint16 dis, last_dis = 0;
+   40          
+   41          short Direction_PWM = 0; // ?�����
+   42          short big = 130, xiao = -10;
+   43          short benhuan_big = 100, benhuan_xiao = 80;
+   44          short left_benhuan_angle = 40, right_benhuan_angle = 35;
+   45          short e_count = 0;
+   46          short bizhang_step = 0;
+   47          short bizhang_step_count = 0;
+   48          short benhuan_turn_count = 1;
+   49          short speed_control_count = 0;
+   50          short L_benhuan_count = 0;
+   51          short R_benhuan_count = 0;
+   52          short show_count = 0;
+   53          short show_num = 0;
+   54          int bizhang_count = 0;
+   55          int ECPULSE1 = 0;
+   56          int ECPULSE2 = 0;
+   57          int sum_ECPULSE1 = 0;
+   58          int sum_ECPULSE2 = 0;
+C251 COMPILER V5.60.0,  Inductor                                                           14/07/24  00:20:08  PAGE 2   
+
+   59          
+   60          int L_flag = 0, R_flag = 0; // ����?
+   61          int runmod = 0;             // ����??
+   62          short Go = 0;               // ���?�?��
+   63          pid_param_t pid2, pid_l, pid_r;
+   64          
+   65          void PID2_Init()
+   66          {
+   67   1          PidInit(&pid2);
+   68   1          pid2.kp = 16;   // 140
+   69   1          pid2.ki = 0.41; // 1.2
+   70   1          pid2.kd = 0;    // 1.3
+   71   1      }
+   72          
+   73          void PID_L_Init()
+   74          {
+   75   1          PidInit(&pid_l);
+   76   1          pid_l.kp = 20;
+   77   1          pid_l.ki = 0.6;
+   78   1          pid_l.kd = 0;
+   79   1      }
+   80          
+   81          void PID_R_Init()
+   82          {
+   83   1          PidInit(&pid_r);
+   84   1          pid_r.kp = 20;
+   85   1          pid_r.ki = 0.6;
+   86   1          pid_r.kd = 0;
+   87   1      }
+   88          
+   89          void Inductor_Car(void)
+   90          {
+   91   1          Pin_Init(); // ??���?�?��
+   92   1          while (1)
+   93   1          {
+   94   2              if (show_num == 0)
+   95   2              {
+   96   3                  OLED_show();
+   97   3                  if (!KEY_Read(KEY0)) // K0������?
+   98   3                  {
+   99   4                      switch (key_flag)
+  100   4                      {
+  101   5                      // case 1:
+  102   5                      //     pid2.kp += 1;
+  103   5                      //     break;
+  104   5                      case 1:
+  105   5                          dir_temp += 1;
+  106   5                          break;
+  107   5                      // case 2:
+  108   5                      //     pid2.ki += 0.01;
+  109   5                      //     break;
+  110   5                      case 2:
+  111   5                          dir_KP += 0.1;
+  112   5                          break;
+  113   5                      // case 3:
+  114   5                      //     pid2.kd += 0.01;
+  115   5                      //     break;
+  116   5                      case 3:
+  117   5                          dir_Ki += 0.1;
+  118   5                          break;
+  119   5                      case 4:
+  120   5                          target_speed += 1;
+  121   5                          break;
+  122   5                      case 5:
+  123   5                          big += 1;
+  124   5                          break;
+C251 COMPILER V5.60.0,  Inductor                                                           14/07/24  00:20:08  PAGE 3   
+
+  125   5                      case 6:
+  126   5                          xiao += 1;
+  127   5                          break;
+  128   5                      case 7:
+  129   5                          L_Angle += 10;
+  130   5                          break;
+  131   5                      case 8:
+  132   5                          R_Angle += 10;
+  133   5                          break;
+  134   5                      case 9:
+  135   5                          show_num += 1;
+  136   5                          OLED_CLS();
+  137   5                          break;
+  138   5                      }
+  139   4                      delayms(100);
+  140   4                  }
+  141   3                  if (!KEY_Read(KEY1)) // K1������?
+  142   3                  {
+  143   4                      switch (key_flag)
+  144   4                      {
+  145   5                      // case 1:
+  146   5                      //     pid2.kp -= 1;
+  147   5                      //     break;
+  148   5                      case 1:
+  149   5                          dir_temp -= 1;
+  150   5                          break;
+  151   5                      // case 2:
+  152   5                      //     pid2.ki -= 0.01;
+  153   5                      //     break;
+  154   5                      case 2:
+  155   5                          dir_KP -= 0.1;
+  156   5                          break;
+  157   5                      // case 3:
+  158   5                      //     pid2.kd -= 0.01;
+  159   5                      //     break;
+  160   5                      case 3:
+  161   5                          dir_Ki -= 0.1;
+  162   5                          break;
+  163   5                      case 4:
+  164   5                          target_speed -= 1;
+  165   5                          break;
+  166   5                      case 5:
+  167   5                          big -= 1;
+  168   5                          break;
+  169   5                      case 6:
+  170   5                          xiao -= 1;
+  171   5                          break;
+  172   5                      case 7:
+  173   5                          L_Angle -= 10;
+  174   5                          break;
+  175   5                      case 8:
+  176   5                          R_Angle -= 10;
+  177   5                          break;
+  178   5                      case 9:
+  179   5                          show_num -= 1;
+  180   5                          break;
+  181   5                      }
+  182   4                      delayms(100);
+  183   4                  }
+  184   3                  if (!KEY_Read(KEY2)) // K2������?
+  185   3                  {
+  186   4                      switch (key_flag)
+  187   4                      {
+  188   5                      case 1:
+  189   5                          key_flag = 2;
+  190   5                          break;
+C251 COMPILER V5.60.0,  Inductor                                                           14/07/24  00:20:08  PAGE 4   
+
+  191   5                      case 2:
+  192   5                          key_flag = 3;
+  193   5                          break;
+  194   5                      case 3:
+  195   5                          key_flag = 4;
+  196   5                          break;
+  197   5                      case 4:
+  198   5                          key_flag = 5;
+  199   5                          break;
+  200   5                      case 5:
+  201   5                          key_flag = 6;
+  202   5                          break;
+  203   5                      case 6:
+  204   5                          key_flag = 7;
+  205   5                          break;
+  206   5                      case 7:
+  207   5                          key_flag = 8;
+  208   5                          break;
+  209   5                      case 8:
+  210   5                          key_flag = 9;
+  211   5                          break;
+  212   5                      case 9:
+  213   5                          key_flag = 1;
+  214   5                          break;
+  215   5                      }
+  216   4                      delayms(100);
+  217   4                  }
+  218   3              }
+  219   2              else if (show_num == 1)
+  220   2              {
+  221   3                  OLED_show_1();
+  222   3                  if (!KEY_Read(KEY0)) // K0������?
+  223   3                  {
+  224   4                      switch (key_flag)
+  225   4                      {
+  226   5                      case 1:
+  227   5                          benhuan_big += 1;
+  228   5                          break;
+  229   5                      case 2:
+  230   5                          benhuan_xiao += 1;
+  231   5                          break;
+  232   5                      case 3:
+  233   5                          left_benhuan_angle += 1;
+  234   5                          break;
+  235   5                      case 4:
+  236   5                          right_benhuan_angle += 1;
+  237   5                          break;
+  238   5                      case 5:
+  239   5                          show_num += 1;
+  240   5                          break;
+  241   5                      }
+  242   4                      delayms(100);
+  243   4                  }
+  244   3                  if (!KEY_Read(KEY1)) // K1������?
+  245   3                  {
+  246   4                      switch (key_flag)
+  247   4                      {
+  248   5                      case 1:
+  249   5                          benhuan_big -= 1;
+  250   5                          break;
+  251   5                      case 2:
+  252   5                          benhuan_xiao -= 1;
+  253   5                          break;
+  254   5                      case 3:
+  255   5                          left_benhuan_angle -= 1;
+  256   5                          break;
+C251 COMPILER V5.60.0,  Inductor                                                           14/07/24  00:20:08  PAGE 5   
+
+  257   5                      case 4:
+  258   5                          right_benhuan_angle -= 1;
+  259   5                          break;
+  260   5                      case 5:
+  261   5                          show_num -= 1;
+  262   5                          OLED_CLS();
+  263   5                          break;
+  264   5                      }
+  265   4                      delayms(100);
+  266   4                  }
+  267   3                  if (!KEY_Read(KEY2)) // K2������?
+  268   3                  {
+  269   4                      switch (key_flag)
+  270   4                      {
+  271   5                      case 1:
+  272   5                          key_flag = 2;
+  273   5                          break;
+  274   5                      case 2:
+  275   5                          key_flag = 3;
+  276   5                          break;
+  277   5                      case 3:
+  278   5                          key_flag = 4;
+  279   5                          break;
+  280   5                      case 4:
+  281   5                          key_flag = 5;
+  282   5                          break;
+  283   5                      case 5:
+  284   5                          key_flag = 6;
+  285   5                          break;
+  286   5                      case 6:
+  287   5                          key_flag = 7;
+  288   5                          break;
+  289   5                      case 7:
+  290   5                          key_flag = 8;
+  291   5                          break;
+  292   5                      case 8:
+  293   5                          key_flag = 9;
+  294   5                          break;
+  295   5                      case 9:
+  296   5                          key_flag = 1;
+  297   5                          break;
+  298   5                      }
+  299   4                      delayms(100);
+  300   4                  }
+  301   3              }
+  302   2              else
+  303   2              {
+  304   3                  OLED_Show();
+  305   3                  if (!KEY_Read(KEY0)) // K0������?
+  306   3                  {
+  307   4                      switch (key_flag)
+  308   4                      {
+  309   5                      // case 1:
+  310   5                      //     pid2.kp += 1;
+  311   5                      //     break;
+  312   5                      case 1:
+  313   5                          dir_temp += 1;
+  314   5                          break;
+  315   5                      // case 2:
+  316   5                      //     pid2.ki += 0.01;
+  317   5                      //     break;
+  318   5                      case 2:
+  319   5                          dir_KP += 0.1;
+  320   5                          break;
+  321   5                      // case 3:
+  322   5                      //     pid2.kd += 0.01;
+C251 COMPILER V5.60.0,  Inductor                                                           14/07/24  00:20:08  PAGE 6   
+
+  323   5                      //     break;
+  324   5                      case 3:
+  325   5                          dir_Ki += 0.1;
+  326   5                          break;
+  327   5                      case 4:
+  328   5                          target_speed += 1;
+  329   5                          break;
+  330   5                      case 5:
+  331   5                          big += 1;
+  332   5                          break;
+  333   5                      case 6:
+  334   5                          xiao += 1;
+  335   5                          break;
+  336   5                      case 7:
+  337   5                          L_Angle += 10;
+  338   5                          break;
+  339   5                      case 8:
+  340   5                          R_Angle += 10;
+  341   5                          break;
+  342   5                      case 9:
+  343   5                          show_num += 1;
+  344   5                          OLED_CLS();
+  345   5                          break;
+  346   5                      }
+  347   4                      delayms(100);
+  348   4                  }
+  349   3                  if (!KEY_Read(KEY1)) // K1������?
+  350   3                  {
+  351   4                      switch (key_flag)
+  352   4                      {
+  353   5                      // case 1:
+  354   5                      //     pid2.kp -= 1;
+  355   5                      //     break;
+  356   5                      case 1:
+  357   5                          dir_temp -= 1;
+  358   5                          break;
+  359   5                      // case 2:
+  360   5                      //     pid2.ki -= 0.01;
+  361   5                      //     break;
+  362   5                      case 2:
+  363   5                          dir_KP -= 0.1;
+  364   5                          break;
+  365   5                      // case 3:
+  366   5                      //     pid2.kd -= 0.01;
+  367   5                      //     break;
+  368   5                      case 3:
+  369   5                          dir_Ki -= 0.1;
+  370   5                          break;
+  371   5                      case 4:
+  372   5                          target_speed -= 1;
+  373   5                          break;
+  374   5                      case 5:
+  375   5                          big -= 1;
+  376   5                          break;
+  377   5                      case 6:
+  378   5                          xiao -= 1;
+  379   5                          break;
+  380   5                      case 7:
+  381   5                          L_Angle -= 10;
+  382   5                          break;
+  383   5                      case 8:
+  384   5                          R_Angle -= 10;
+  385   5                          break;
+  386   5                      case 9:
+  387   5                          show_num -= 1;
+  388   5                          OLED_CLS();
+C251 COMPILER V5.60.0,  Inductor                                                           14/07/24  00:20:08  PAGE 7   
+
+  389   5                          break;
+  390   5                      }
+  391   4                      delayms(100);
+  392   4                  }
+  393   3                  if (!KEY_Read(KEY2)) // K2������?
+  394   3                  {
+  395   4                      switch (key_flag)
+  396   4                      {
+  397   5                      case 1:
+  398   5                          key_flag = 2;
+  399   5                          break;
+  400   5                      case 2:
+  401   5                          key_flag = 3;
+  402   5                          break;
+  403   5                      case 3:
+  404   5                          key_flag = 4;
+  405   5                          break;
+  406   5                      case 4:
+  407   5                          key_flag = 5;
+  408   5                          break;
+  409   5                      case 5:
+  410   5                          key_flag = 6;
+  411   5                          break;
+  412   5                      case 6:
+  413   5                          key_flag = 7;
+  414   5                          break;
+  415   5                      case 7:
+  416   5                          key_flag = 8;
+  417   5                          break;
+  418   5                      case 8:
+  419   5                          key_flag = 9;
+  420   5                          break;
+  421   5                      case 9:
+  422   5                          key_flag = 1;
+  423   5                          break;
+  424   5                      }
+  425   4                      delayms(100);
+  426   4                  }
+  427   3              }
+  428   2              // printf("%d,%d\n", ECPULSE1, ECPULSE2);
+  429   2              // printf("%d,%d,%d,%d \n", left_V, left_P, right_V, right_P);
+  430   2               printf("%d \n", runmod);
+  431   2              // printf("%d,%d \n", MotorDuty1, MotorDuty2);
+  432   2              // printf("%d,%d \n", L_rpm, R_rpm);
+  433   2              // printf("%d,%d \n", L_flag, R_flag);
+  434   2              // printf("%d,%d \n",pwm_l,pwm_r);
+  435   2              // printf("%f \n", angle);
+  436   2              // printf("%d \n", current_speed);
+  437   2              // printf("%d \n", dis);
+  438   2              // printf("%d \n" ,distanse);
+  439   2              // printf("%d \n", Direction_PWM);
+  440   2              // printf("%d \n",gyroz);
+  441   2              printf("\n");
+  442   2          }
+  443   1      }
+  444          
+  445          // ��?��?����
+  446          void OLED_show(void)
+  447          {
+  448   1          char txt[30];
+  449   1      
+  450   1          sprintf(txt, "%04d %04d %04d %04d", left_V, left_P, right_P, right_V); // ��?�����?�?
+             -���?
+  451   1          //    sprintf(txt, "%04d %04d %04d %04d", Inductor[0], Inductor[1], Inductor[2], Inductor[3]);
+  452   1          OLED_P6x8Str(0, 0, (u8 *)txt);
+  453   1      
+C251 COMPILER V5.60.0,  Inductor                                                           14/07/24  00:20:08  PAGE 8   
+
+  454   1          sprintf(txt, "ERV:%3.0f ERP:%3.0f ", Error_V, Error_P); // ��?����?��?
+  455   1          OLED_P6x8Str(0, 1, (u8 *)txt);
+  456   1      
+  457   1          sprintf(txt, "dis:%04d t_speed:%03d", dis, target_speed); // ��?dis&speed
+  458   1          // sprintf(txt, "dis:%04d t_speed:%03d", dis, speed);
+  459   1          OLED_P6x8Str(0, 2, (u8 *)txt);
+  460   1      
+  461   1          // sprintf(txt, "P:%3.0f I:%1.2f D:%1.2f ", pid2.kp, pid2.ki, pid2.kd); // ��?���PD
+  462   1          sprintf(txt, "t:%02d dp:%2.1f di:%.3f", dir_temp, dir_KP, dir_Ki); // ��?���PD
+  463   1          OLED_P6x8Str(0, 3, (u8 *)txt);
+  464   1      
+  465   1          sprintf(txt, "big:%04d sma:%04d ", big, xiao); // 90�?�
+  466   1          OLED_P6x8Str(0, 4, (u8 *)txt);
+  467   1      
+  468   1          sprintf(txt, "LA:%3.0f RA:%3.0f page:%01d", L_Angle, R_Angle, show_num); // �?�
+  469   1          OLED_P6x8Str(0, 5, (u8 *)txt);
+  470   1      
+  471   1          sprintf(txt, "run:%01d key:%01d Go:%01d ", runmod, key_flag, Go); // �������?�?? ��
+             -������PWM
+  472   1          OLED_P6x8Str(0, 6, (u8 *)txt);
+  473   1      
+  474   1          LED_Ctrl(LED0, RVS);
+  475   1      }
+  476          
+  477          void OLED_show_1(void)
+  478          {
+  479   1          char txt[30];
+  480   1      
+  481   1          sprintf(txt, "bb:%03d bx:%03d", benhuan_big, benhuan_xiao);
+  482   1          OLED_P6x8Str(0, 0, (u8 *)txt);
+  483   1      
+  484   1          sprintf(txt, "lba:%02d rba:%02d", left_benhuan_angle, right_benhuan_angle);
+  485   1          OLED_P6x8Str(0, 1, (u8 *)txt);
+  486   1      
+  487   1          sprintf(txt, "page:%01d key:%02d", show_num, key_flag);
+  488   1          OLED_P6x8Str(0, 2, (u8 *)txt);
+  489   1      
+  490   1          LED_Ctrl(LED0, RVS);
+  491   1      }
+  492          
+  493          float dir_loop()
+  494          {
+  495   1          static float temp = 0;
+  496   1      
+  497   1          gy_Error = (Error_V * (float)dir_temp - (float)gyroz);
+  498   1          // Giint += gy_Error;
+  499   1          // temp = gy_Error * dir_KP + Giint * dir_Ki;
+  500   1          temp = gy_Error * dir_KP + dir_Ki * (gy_Error - last_gy_Error);
+  501   1          last_gy_Error = gy_Error;
+  502   1          if (temp > 1500)
+  503   1          {
+  504   2              temp = 1500;
+  505   2          }
+  506   1          if (temp < -1500)
+  507   1          {
+  508   2              temp = -1500;
+  509   2          }
+  510   1          return temp;
+  511   1      }
+  512          
+  513          void jiance()
+  514          {
+  515   1          if (left_P > 1500 && left_P < 1800 && left_V + right_V < 1500) // ��90��
+  516   1          {
+  517   2              L_flag = 90;
+  518   2              R_flag = 0;
+C251 COMPILER V5.60.0,  Inductor                                                           14/07/24  00:20:08  PAGE 9   
+
+  519   2              angle = 0;
+  520   2              runmod = 1;
+  521   2          }
+  522   1          else if (right_P > 1500 && right_P < 1700 && left_V + right_V < 1500) // ��90��
+  523   1          {
+  524   2              L_flag = 0;
+  525   2              R_flag = 90;
+  526   2              angle = 0;
+  527   2              runmod = 2;
+  528   2          }
+  529   1          else if (right_P - left_P > 350 && left_V > 1400 && right_V > 1400 && right_P>1900) // ����
+  530   1          {
+  531   2              L_flag = 150;
+  532   2              R_flag = 0;
+  533   2              speed = target_speed;
+  534   2              angle = 0;
+  535   2              runmod = 3;
+  536   2              L_benhuan_count += 1;
+  537   2          }
+  538   1          else if (left_P - right_P > 350 && left_V > 1400 && right_V > 1400 && left_P>1900) // ����
+  539   1          {
+  540   2              L_flag = 0;
+  541   2              R_flag = 150;
+  542   2              speed = target_speed;
+  543   2              angle = 0;
+  544   2              runmod = 5;
+  545   2              R_benhuan_count += 1;
+  546   2          }
+  547   1          else if (left_V + left_P + right_P + right_V < 700) // �������
+  548   1          {
+  549   2              speed = 0;
+  550   2              L_flag = 0;
+  551   2              R_flag = 0;
+  552   2          }
+  553   1          else // ?��
+  554   1          {
+  555   2              speed = target_speed;
+  556   2              Direction_PWM = (short)dir_loop();
+  557   2              // Direction_PWM = 0;
+  558   2              L_flag = 1;
+  559   2              R_flag = 1;
+  560   2          }
+  561   1      }
+  562          
+  563          void speedcontrol()
+  564          {
+  565   1          if (runmod == 0)
+  566   1          {
+  567   2              if (speed_control_count >= 10)
+  568   2              {
+  569   3                  speed_error = speed - current_speed;
+  570   3                  PidIncCtrl(&pid2, speed_error);
+  571   3                  pwm_l = pid2.out * 0.97;
+  572   3                  pwm_r = pid2.out;
+  573   3                  speed_control_count = 0;
+  574   3              }
+  575   2          }
+  576   1          else if (runmod == 1)
+  577   1          {
+  578   2              if (speed_control_count >= 10)
+  579   2              {
+  580   3                  speed_error = xiao - L_rpm;
+  581   3                  PidIncCtrl(&pid_l, speed_error);
+  582   3                  pwm_l = pid_l.out;
+  583   3                  speed_error = big - R_rpm;
+  584   3                  PidIncCtrl(&pid_r, speed_error);
+C251 COMPILER V5.60.0,  Inductor                                                           14/07/24  00:20:08  PAGE 10  
+
+  585   3                  pwm_r = pid_r.out;
+  586   3                  Direction_PWM = 0;
+  587   3                  speed_control_count = 0;
+  588   3              }
+  589   2          }
+  590   1          else if (runmod == 2)
+  591   1          {
+  592   2              if (speed_control_count >= 10)
+  593   2              {
+  594   3                  speed_error = big - L_rpm;
+  595   3                  PidIncCtrl(&pid_l, speed_error);
+  596   3                  pwm_l = pid_l.out;
+  597   3                  speed_error = xiao - R_rpm;
+  598   3                  pwm_r = PidIncCtrl(&pid_r, speed_error);
+  599   3                  pwm_r = pid_r.out;
+  600   3                  Direction_PWM = 0;
+  601   3                  speed_control_count = 0;
+  602   3              }
+  603   2          }
+  604   1      }
+  605          
+  606          void angular()
+  607          {
+  608   1          Gyro_Get_Raw_data_SPI(&aacx, &aacy, &aacz, &gyrox, &gyroy, &gyroz);
+  609   1      }
+  610          
+  611          unsigned char dis_buff[2];
+  612          // ?���?������0��?�?�?��2ms
+  613          void timer0_int(void)
+  614          
+  615              interrupt 1
+  616          {
+  617   1          if (P32 == 1) // ��?�?��??
+  618   1          {
+  619   2              Go = 1;
+  620   2          }
+  621   1          else
+  622   1          {
+  623   2              Go = 0;
+  624   2          }
+  625   1          Inductor_Read();
+  626   1          count += 1; // �??���������50ms����?���??�����
+  627   1          speed_control_count += 1;
+  628   1          e_count += 1;
+  629   1          if (e_count == 5)
+  630   1          {
+  631   2              ECPULSE1 = Read_Encoder(1); // ��������?
+  632   2              ECPULSE2 = Read_Encoder(2); // ��������?
+  633   2              e_count = 0;
+  634   2              sum_ECPULSE1 += ECPULSE1;
+  635   2              sum_ECPULSE2 -= ECPULSE2;
+  636   2              distanse += (ECPULSE1 - ECPULSE2) / 2;
+  637   2          }
+  638   1      
+  639   1          L_rpm = ECPULSE1;
+  640   1          R_rpm = -ECPULSE2;
+  641   1          current_speed = (L_rpm + R_rpm) / 2;
+  642   1      
+  643   1          if (count >= 10)
+  644   1          {
+  645   2              angular();
+  646   2              angle += gyroz * 0.001;
+  647   2              angle -= 0.006;
+  648   2              count = 0;
+  649   2          }
+  650   1      
+C251 COMPILER V5.60.0,  Inductor                                                           14/07/24  00:20:08  PAGE 11  
+
+  651   1          /* 获取测量数据 */
+  652   1          VL53_Read_nByte(VL53ADDR, VL53_REG_DIS, 2, dis_buff);
+  653   1          /* 转换数据 */
+  654   1          dis = (dis_buff[0] << 8) | (dis_buff[1]);
+  655   1      
+  656   1          if (Go == 1)
+  657   1          {
+  658   2              if (dis > 700 && dis < 800) // ����?��?�����
+  659   2               {
+  660   3                   runmod = 4;
+  661   3                   distanse = 0;
+  662   3                   angle = 0;
+  663   3                   bizhang_count += 1;
+  664   3               }
+  665   2      
+  666   2              if (runmod == 0)
+  667   2              {
+  668   3                  jiance();
+  669   3              }
+  670   2              else if (runmod == 1) // ?90
+  671   2              {
+  672   3                  if (angle > L_Angle)
+  673   3                  {
+  674   4                      runmod = 0;
+  675   4                      PID_Clear(&pid_l);
+  676   4                      PID_Clear(&pid_r);
+  677   4                  }
+  678   3              }
+  679   2              else if (runmod == 2) // ��90
+  680   2              {
+  681   3                  if (angle < -R_Angle)
+  682   3                  {
+  683   4                      runmod = 0;
+  684   4                      PID_Clear(&pid_l);
+  685   4                      PID_Clear(&pid_r);
+  686   4                  }
+  687   3              }
+  688   2              else if (runmod == 3) // ����
+  689   2              {
+  690   3                  if (R_benhuan_count != 0 && L_benhuan_count != 0)
+  691   3                  {
+  692   4                      runmod = 5;
+  693   4                      R_benhuan_count = 0;
+  694   4                  }
+  695   3                  else
+  696   3                  {
+  697   4                      speed_error = benhuan_xiao - L_rpm;
+  698   4                      PidIncCtrl(&pid_l, speed_error);
+  699   4                      pwm_l = pid_l.out;
+  700   4                      speed_error = benhuan_big - R_rpm;
+  701   4                      PidIncCtrl(&pid_r, speed_error);
+  702   4                      pwm_r = pid_r.out;
+  703   4                      if (angle > left_benhuan_angle)
+  704   4                      {
+  705   5                          runmod = 0;
+  706   5                      }
+  707   4                  }
+  708   3              }
+  709   2              else if (runmod == 4) // ����
+  710   2              {
+  711   3                  Direction_PWM = 0;
+  712   3      
+  713   3                  if (bizhang_step_count == 0 && angle > 60) // ����?
+  714   3                  {
+  715   4                      bizhang_step_count += 1;
+  716   4                      sudu_l = 90;
+C251 COMPILER V5.60.0,  Inductor                                                           14/07/24  00:20:08  PAGE 12  
+
+  717   4                      sudu_r = 30;
+  718   4                  }
+  719   3                  if (angle < 10 && bizhang_step_count == 1) // ����?
+  720   3                  {
+  721   4                      bizhang_step_count += 1;
+  722   4                      sudu_l = 60;
+  723   4                      sudu_r = 60;
+  724   4                      distanse = 0;
+  725   4                  }
+  726   3                  else if (bizhang_step_count == 2 && distanse > 3600) // ����?
+  727   3                  {
+  728   4                      bizhang_step_count += 1;
+  729   4                      sudu_r = 35;
+  730   4                      sudu_l = 85;
+  731   4                      angle = 0;
+  732   4                  }
+  733   3                  else if (angle < -50 && bizhang_step_count == 3) // ����?
+  734   3                  {
+  735   4                      runmod = 0;
+  736   4                      bizhang_count += 1;
+  737   4                  }
+  738   3                  speed_error = sudu_l - L_rpm;
+  739   3                  PidIncCtrl(&pid_l, speed_error);
+  740   3                  pwm_l = pid_l.out;
+  741   3                  speed_error = sudu_r - R_rpm;
+  742   3                  PidIncCtrl(&pid_r, speed_error);
+  743   3                  pwm_r = pid_r.out;
+  744   3              }
+  745   2              else if (runmod == 5) // ����
+  746   2              {
+  747   3                  if (R_benhuan_count != 0 && L_benhuan_count != 0)
+  748   3                  {
+  749   4                      runmod = 3;
+  750   4                      L_benhuan_count = 0;
+  751   4                  }
+  752   3                  else
+  753   3                  {
+  754   4                      speed_error = benhuan_big - L_rpm;
+  755   4                      PidIncCtrl(&pid_l, speed_error);
+  756   4                      pwm_l = pid_l.out;
+  757   4                      speed_error = benhuan_xiao - R_rpm;
+  758   4                      PidIncCtrl(&pid_r, speed_error);
+  759   4                      pwm_r = pid_r.out;
+  760   4                      if (angle < -right_benhuan_angle)
+  761   4                      {
+  762   5                          runmod = 0;
+  763   5                      }
+  764   4                  }
+  765   3              }
+  766   2      
+  767   2              speedcontrol();
+  768   2      
+  769   2              // speed_control_count += 1;
+  770   2              // if (speed_control_count >= 10)
+  771   2              // {
+  772   2              //     speed_error = target_speed - current_speed;
+  773   2              //     PidIncCtrl(&pid2, speed_error);
+  774   2              //     pwm_l = pid2.out;
+  775   2              //     pwm_r = pid2.out;
+  776   2              //     Direction_PWM = 0;
+  777   2              //     speed_control_count = 0;
+  778   2              // }
+  779   2          }
+  780   1          else
+  781   1          {
+  782   2              pwm_l = 0;
+C251 COMPILER V5.60.0,  Inductor                                                           14/07/24  00:20:08  PAGE 13  
+
+  783   2              pwm_r = 0;
+  784   2              Direction_PWM = 0;
+  785   2              // Direction_PWM = (short)dir_loop();
+  786   2              runmod = 0;
+  787   2              count = 0;
+  788   2              PID_Clear(&pid2);
+  789   2              PID_Clear(&pid_l);
+  790   2              PID_Clear(&pid_r);
+  791   2              Giint = 0;
+  792   2              bizhang_step_count = 0;
+  793   2              sudu_l = 30;
+  794   2              sudu_r = 90;
+  795   2              L_benhuan_count = 0;
+  796   2              R_benhuan_count = 0;
+  797   2              speed_control_count = 0;
+  798   2          }
+  799   1      
+  800   1          MotorDuty1 = pwm_r + Direction_PWM * 1.07;
+  801   1          MotorDuty2 = pwm_l - Direction_PWM;
+  802   1      
+  803   1          // �����PWM�?�
+  804   1          if (MotorDuty1 > 2750)
+  805   1              MotorDuty1 = 2750;
+  806   1          else if (MotorDuty1 < -2750)
+  807   1              MotorDuty1 = -2750; // �?�
+  808   1          if (MotorDuty2 > 2750)
+  809   1              MotorDuty2 = 2750;
+  810   1          else if (MotorDuty2 < -2750)
+  811   1              MotorDuty2 = -2750; // �?�
+  812   1      
+  813   1          MotorCtrl(MotorDuty1, MotorDuty2); // �����PWM����
+  814   1      }
+  815          
+  816          // ����?��?�?��
+  817          void Pin_Init(void)
+  818          {
+  819   1          ADC_Init();
+  820   1          IIC_Init();
+  821   1          VL53_Write_Byte(VL53ADDR, VL53L0X_REG_SYSRANGE_START, VL53_STAR);
+  822   1          MotorInit(MOTOR_FREQUENCY);
+  823   1          Timer34EncInit();
+  824   1          Timer0_init();
+  825   1          PID2_Init();
+  826   1          PID_R_Init();
+  827   1          PID_L_Init();
+  828   1          Soft_SPI_Init();
+  829   1          //    Gyro_Write_Byte_SPI(ICM_PWR_MGMT1_REG, 0X80); // ��?
+  830   1          //    delayms(100);                                 // ��?100ms
+  831   1          //    Gyro_Write_Byte_SPI(ICM_PWR_MGMT1_REG, 0X00); // ����
+  832   1          //    delayms(100);                                 // ��?100ms
+  833   1          Gyro_Write_Byte_SPI(ICM_GYRO_CFG_REG, 3 << 3);
+  834   1          Gyro_Write_Byte_SPI(ICM_ACCEL_CFG_REG, 1 << 3);
+  835   1          Gyro_Write_Byte_SPI(ICM_SAMPLE_RATE_REG, 1000 / 999);
+  836   1          Gyro_Write_Byte_SPI(ICM_CFG_REG, 1);
+  837   1          Gyro_Write_Byte_SPI(ICM_CFG_REG, 0x02);
+  838   1          Gyro_Write_Byte_SPI(ICM_INT_EN_REG, 0X00);
+  839   1          Gyro_Write_Byte_SPI(ICM_USER_CTRL_REG, 0X00);
+  840   1          Gyro_Write_Byte_SPI(ICM_PWR_MGMT1_REG, 0X01);
+  841   1          Gyro_Write_Byte_SPI(ICM_PWR_MGMT2_REG, 0X00);
+  842   1          EA = 1;
+  843   1          angle = 0;
+  844   1      }
+  845          
+  846          /**************
+  847           * ���?��?
+  848           **************/
+C251 COMPILER V5.60.0,  Inductor                                                           14/07/24  00:20:08  PAGE 14  
+
+  849          void Inductor_Read(void)
+  850          {
+  851   1          uint8 i;
+  852   1      
+  853   1          for (i = 0; i < 4; i++)
+  854   1          {
+  855   2              value[i][3] = value[i][2];
+  856   2              value[i][2] = value[i][1];
+  857   2              value[i][1] = value[i][0];
+  858   2          }
+  859   1      
+  860   1          /*��?���?��???�������?�*/
+  861   1          Inductor[0] = (ADC_Read(8) + ADC_Read(8)) / 2;   // ��1
+  862   1          Inductor[1] = (ADC_Read(9) + ADC_Read(9)) / 2;   // ��2
+  863   1          Inductor[2] = (ADC_Read(10) + ADC_Read(10)) / 2; // ��2
+  864   1          Inductor[3] = (ADC_Read(11) + ADC_Read(11)) / 2; // ��1
+  865   1      
+  866   1          value[0][0] = Inductor[0];
+  867   1          value[1][0] = Inductor[1];
+  868   1          value[2][0] = Inductor[2];
+  869   1          value[3][0] = Inductor[3];
+  870   1      
+  871   1          for (i = 0; i < 4; i++)
+  872   1          {
+  873   2              if (value[i][0] < 100)
+  874   2                  value[i][0] = 100;
+  875   2          }
+  876   1      
+  877   1          // ����???�?�
+  878   1          //    for (i = 0; i < 4; i++)
+  879   1          //    {
+  880   1          //        if (Inductor[i] < 120)
+  881   1          //            Inductor[i] = 120;
+  882   1          //    }
+  883   1      
+  884   1          // // ��?�� ���� �����?��?��?0~100
+  885   1          // left_V = (float)((Inductor[0] - 109) / (2300.0 - 109.0)) * 100;  // ��??�����?��
+  886   1          // left_P = (float)((Inductor[1] - 107) / (2300.0 - 107.0)) * 100;  // ���?45��??�?�?
+  887   1          // right_P = (float)((Inductor[2] - 110) / (2300.0 - 110.0)) * 100; // �?�45��??�?�?
+  888   1          // right_V = (float)((Inductor[3] - 123) / (2300.0 - 123)) * 100;   // �???�����?��?
+  889   1      
+  890   1          right_V = (value[3][0] * 5 + value[3][1] * 2 + value[3][2] * 2 + value[3][3]) / 10;
+  891   1          right_P = (value[2][0] * 5 + value[2][1] * 2 + value[2][2] * 2 + value[2][3]) / 10;
+  892   1          left_P = (value[1][0] * 5 + value[1][1] * 2 + value[1][2] * 2 + value[1][3]) / 10;
+  893   1          left_V = (value[0][0] * 5 + value[0][1] * 2 + value[0][2] * 2 + value[0][3]) / 10;
+  894   1      
+  895   1          // ��??����?��
+  896   1          // Error_V = (left_V - right_V) * 100 / (left_V + right_V); // ��?�����?�?��?
+  897   1          // Error_P = (left_P - right_P) * 100 / (left_P + right_P); // 45��??�?�?
+  898   1          // if (Error_V > 100)
+  899   1          //     Error_V = 100; // ?��?�?�����?
+  900   1          // else if (Error_V < -100)
+  901   1          //     Error_V = -100;       // ?��?�?���??
+  902   1      
+  903   1          Error_V = (left_V - right_V) * 100.0 / (left_V + right_V);
+  904   1          Error_P = (left_P - right_P) * 100.0 / (left_P + right_P);
+  905   1      
+  906   1          sum_V = left_V + right_V; // ��?�����?�����
+  907   1          sum_P = left_P + right_P; //  45��??�����?
+  908   1      }
+
+
+Module Information          Static   Overlayable
+------------------------------------------------
+  code size            =      4559     ------
+  ecode size           =    ------     ------
+  data size            =    ------     ------
+C251 COMPILER V5.60.0,  Inductor                                                           14/07/24  00:20:08  PAGE 15  
+
+  idata size           =    ------     ------
+  pdata size           =    ------     ------
+  xdata size           =    ------     ------
+  xdata-const size     =    ------     ------
+  edata size           =       337         60
+  bit size             =    ------     ------
+  ebit size            =    ------     ------
+  bitaddressable size  =    ------     ------
+  ebitaddressable size =    ------     ------
+  far data size        =    ------     ------
+  huge data size       =    ------     ------
+  const size           =    ------     ------
+  hconst size          =       558     ------
+End of Module Information.
+
+
+C251 COMPILATION COMPLETE.  0 WARNING(S),  0 ERROR(S)

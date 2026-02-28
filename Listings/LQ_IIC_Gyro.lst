@@ -1,0 +1,825 @@
+C251 COMPILER V5.60.0,  LQ_IIC_Gyro                                                        13/07/24  23:46:37  PAGE 1   
+
+
+C251 COMPILER V5.60.0, COMPILATION OF MODULE LQ_IIC_Gyro
+OBJECT MODULE PLACED IN .\Objects\LQ_IIC_Gyro.obj
+COMPILER INVOKED BY: E:\Keil_v5\C251\BIN\C251.EXE LQ_lib\app\LQ_IIC_Gyro.c XSMALL INTR2 BROWSE INCDIR(.\user;.\LQ_lib\ap
+                    -p;.\LQ_lib\ddc;.\LQ_lib\driver) DEBUG PRINT(.\Listings\LQ_IIC_Gyro.lst) TABS(2) OBJECT(.\Objects\LQ_IIC_Gyro.obj) 
+
+stmt  level    source
+
+    1          /*LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL
+    2           ¡¾Æ½    Ì¨¡¿±±¾©ÁúÇñÖÇÄÜ¿Æ¼¼STC32G12K128 LQFP64ºËÐÄ°å
+    3           ¡¾±à    Ð´¡¿chiusir
+    4           ¡¾E-mail  ¡¿chiusir@163.com
+    5           ¡¾Èí¼þ°æ±¾¡¿V1.1 °æÈ¨ËùÓÐ£¬µ¥Î»Ê¹ÓÃÇëÏÈÁªÏµÊÚÈ¨
+    6           ¡¾×îºó¸üÐÂ¡¿2022Äê3ÔÂ8ÈÕ
+    7           ¡¾Ïà¹ØÐÅÏ¢²Î¿¼ÏÂÁÐµØÖ·¡¿
+    8           ¡¾Íø    Õ¾¡¿http://www.lqist.cn
+    9           ¡¾ÌÔ±¦µêÆÌ¡¿http://longqiu.taobao.com
+   10           ------------------------------------------------
+   11           ¡¾IDE¡¿STC32
+   12           ¡¾Target ¡¿ keil5.2¼°ÒÔÉÏ
+   13           ¡¾SYS PLL¡¿ 35MHzÊ¹ÓÃÄÚ²¿¾§Õñ£¬Í¨¹ý
+   14          =================================================================
+   15          stc-ispÏÂÔØÊ±, Ñ¡ÔñÊ±ÖÓ 35MHZ
+   16          QQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQ*/
+   17          
+   18          #include "include.h"
+   19          
+   20          #define MPU_ADDR  0x68  //IICÐ´ÈëÊ±µÄµØÖ·×Ö½ÚÊý¾Ý£¬+1Îª¶ÁÈ¡
+   21          
+   22          unsigned char IIC_ICM20602 = 0;
+   23          unsigned char IIC_ICM20689 = 0;
+   24          unsigned char IIC_MPU9250 = 0;
+   25          unsigned char IIC_ICM42605 = 0;
+   26          unsigned char IIC_MPU6050 = 0;
+   27          unsigned char IIC_errorid = 0;
+   28          
+   29          unsigned char Gyro_ID = 0;
+   30          
+   31          /**
+   32            * @brief   ¶ÁÈ¡ÍÓÂÝÒÇµÄÉè±¸ID
+   33            *
+   34            * @param   void
+   35            *
+   36            * @retur   void
+   37            *
+   38            * @note
+   39            *
+   40            * @see      Gyro_Chose();
+   41            *
+   42            * @date     2021/7/12 ÐÇÆÚÒ»
+   43            */
+   44          unsigned char Gyro_Chose(void)
+   45          {
+   46   1          Gyro_ID = MPU_Read_Byte(MPU_ADDR,WHO_AM_I);
+   47   1          switch(Gyro_ID)
+   48   1          {
+   49   2              case 0x12:IIC_ICM20602 = 1;break;
+   50   2              case 0x71:IIC_MPU9250 = 1;break;
+   51   2              case 0x98:IIC_ICM20689 = 1;break;   // ÓÃµÄÊÇÕâ¿î
+   52   2              case 0x42:IIC_ICM42605 = 1;break;
+   53   2              case 0x68:IIC_MPU6050 = 1;break;
+   54   2              default :IIC_errorid = 1;return Gyro_ID;
+   55   2          }
+   56   1          return Gyro_ID;
+   57   1      }
+   58          
+C251 COMPILER V5.60.0,  LQ_IIC_Gyro                                                        13/07/24  23:46:37  PAGE 2   
+
+   59          
+   60          signed short  aacx,aacy,aacz;            //¼ÓËÙ¶È´«¸ÐÆ÷Ô­Ê¼Êý¾Ý
+   61          signed short  gyrox,gyroy,gyroz;         //ÍÓÂÝÒÇÔ­Ê¼Êý¾Ý
+   62          short magx, magy, magz;
+   63          /**
+   64            * @brief    ¶ÁÈ¡MPU6050»òÕßICM20602Ô­Ê¼Êý¾Ý ²âÊÔ
+   65            *
+   66            * @param
+   67            *
+   68            * @return
+   69            *
+   70            * @note
+   71            *
+   72            * @see      Test_MPU6050();
+   73            *
+   74            * @date     2019/6/12 ÐÇÆÚÈý
+   75            */
+   76          void Test_IIC_Gyro(void)
+   77          {
+   78   1        unsigned char res;
+   79   1        char  txt[64];
+   80   1        unsigned char DATH[6], DATL[6];
+   81   1      
+   82   1        IIC_Init();                  //IIC³õÊ¼»¯//IIC³õÊ¼»¯
+   83   1        delayms(100);
+   84   1        res = Gyro_Chose();                //ÅÐ¶ÏÍÓÂÝÒÇÐÍºÅ
+   85   1        sprintf(txt,"ID:0X%2x",res);
+   86   1        UART4_PutStr(txt);
+   87   1      
+   88   1        OLED_Init();                //LCD³õÊ¼»¯
+   89   1        delayms(100);
+   90   1        OLED_CLS();                 //LCDÇåÆÁ
+   91   1        OLED_P6x8Str(70,2,txt);     // ×Ö·û´®ÏÔÊ¾
+   92   1        if(IIC_ICM20602)
+   93   1            OLED_P8x16Str(0,0,"LQ 20602 Test");// ×Ö·û´®ÏÔÊ¾
+   94   1        if(IIC_MPU6050)
+   95   1            OLED_P8x16Str(0,0,"LQ 6050 Test");// ×Ö·û´®ÏÔÊ¾
+   96   1        if(IIC_ICM42605)
+   97   1            OLED_P8x16Str(0,0,"LQ 42605 Test");// ×Ö·û´®ÏÔÊ¾
+   98   1        if(IIC_MPU9250)
+   99   1            OLED_P8x16Str(0,0,"LQ 9250 Test");// ×Ö·û´®ÏÔÊ¾
+  100   1        if(IIC_ICM20689)
+  101   1            OLED_P8x16Str(0,0,"LQ 20689 Test");// ×Ö·û´®ÏÔÊ¾
+  102   1        if(IIC_errorid)
+  103   1        {
+  104   2            OLED_P8x16Str(0,0,"Gyro Test fail");// ×Ö·û´®ÏÔÊ¾
+  105   2            while(1);
+  106   2        }
+  107   1          
+  108   1        MPU6050_Init();
+  109   1        while(1)
+  110   1          {
+  111   2            //µÃµ½¼ÓËÙ¶È´«¸ÐÆ÷Êý¾Ý
+  112   2            DATH[0] = MPU_Read_Byte(MPU_ADDR,0x3B);DATL[0] = MPU_Read_Byte(MPU_ADDR,0x3C);
+  113   2            DATH[1] = MPU_Read_Byte(MPU_ADDR,0x3D);DATL[1] = MPU_Read_Byte(MPU_ADDR,0x3E);
+  114   2            DATH[2] = MPU_Read_Byte(MPU_ADDR,0x3F);DATL[2] = MPU_Read_Byte(MPU_ADDR,0x40);
+  115   2            DATH[3] = MPU_Read_Byte(MPU_ADDR,0x43);DATL[3] = MPU_Read_Byte(MPU_ADDR,0x44);
+  116   2            DATH[4] = MPU_Read_Byte(MPU_ADDR,0x45);DATL[4] = MPU_Read_Byte(MPU_ADDR,0x46);
+  117   2            DATH[5] = MPU_Read_Byte(MPU_ADDR,0x47);DATL[5] = MPU_Read_Byte(MPU_ADDR,0x48);
+  118   2            //Êý¾Ý×ª»»
+  119   2            aacx = DATH[0]; aacx = (aacx<<8)|DATL[0];
+  120   2            aacy = DATH[1]; aacy = (aacy<<8)|DATL[1];
+  121   2            aacz = DATH[2]; aacz = (aacz<<8)|DATL[2];
+  122   2            gyrox = DATH[3]; gyrox = (gyrox<<8)|DATL[3];
+  123   2            gyroy = DATH[4]; gyroy = (gyroy<<8)|DATL[4];
+  124   2            gyroz = DATH[5]; gyroz = (gyroz<<8)|DATL[5];
+C251 COMPILER V5.60.0,  LQ_IIC_Gyro                                                        13/07/24  23:46:37  PAGE 3   
+
+  125   2            
+  126   2            if (IIC_MPU9250)
+  127   2            {
+  128   3              DATH[0] = MPU_Read_Byte(MPU_ADDR,0X03);DATL[0] = MPU_Read_Byte(MPU_ADDR,0X04);
+  129   3              DATH[1] = MPU_Read_Byte(MPU_ADDR,0X05);DATL[1] = MPU_Read_Byte(MPU_ADDR,0X06);
+  130   3              DATH[2] = MPU_Read_Byte(MPU_ADDR,0X07);DATL[2] = MPU_Read_Byte(MPU_ADDR,0X08);
+  131   3              magx = DATH[0]; magx = (magx<<8)|DATL[0];
+  132   3              magy = DATH[1]; magy = (magy<<8)|DATL[1];
+  133   3              magz = DATH[2]; magz = (magz<<8)|DATL[2];
+  134   3              sprintf((char*)txt,"gx:%06d",gyrox);
+  135   3              OLED_P6x8Str(70,5,txt);
+  136   3              sprintf((char*)txt,"gy:%06d",gyroy);
+  137   3              OLED_P6x8Str(70,6,txt);
+  138   3              sprintf((char*)txt,"gz:%06d",gyroz);
+  139   3              OLED_P6x8Str(70,7,txt);
+  140   3            }
+  141   2               
+  142   2            sprintf((char*)txt,"ax:%06d",aacx);
+  143   2            OLED_P6x8Str(0,2,txt);
+  144   2            sprintf((char*)txt,"ay:%06d",aacy);
+  145   2            OLED_P6x8Str(0,3,txt);
+  146   2            sprintf((char*)txt,"az:%06d",aacz);
+  147   2            OLED_P6x8Str(0,4,txt);
+  148   2            sprintf((char*)txt,"gx:%06d",gyrox);
+  149   2            OLED_P6x8Str(0,5,txt);
+  150   2            sprintf((char*)txt,"gy:%06d",gyroy);
+  151   2            OLED_P6x8Str(0,6,txt);
+  152   2            sprintf((char*)txt,"gz:%06d",gyroz);
+  153   2            OLED_P6x8Str(0,7,txt);
+  154   2      //      ANO_DT_send_int16byte16(aacx,aacy,aacz,gyrox,gyroy,gyroz,gyroz,gyroz);
+  155   2            delayms(100);
+  156   2          }
+  157   1      
+  158   1      }
+  159          
+  160          /**
+  161            * @brief    ²»¾«È·ÑÓÊ±
+  162            *
+  163            * @param    ÎÞ
+  164            *
+  165            * @return   ÎÞ
+  166            *
+  167            * @note     ÎÞ
+  168            *
+  169            * @see      delayms_mpu(100);
+  170            *
+  171            * @date     2019/4/22 ÐÇÆÚÒ»
+  172          */
+  173          void delayms_mpu(uint16 ms)
+  174          {
+  175   1        while(ms--)
+  176   1        {
+  177   2          uint16  i = 300*50;
+  178   2          while(i--)
+  179   2          {
+  180   3            _nop_();
+  181   3          }
+  182   2        }
+  183   1      }
+  184          
+  185          /**
+  186            * @brief    ³õÊ¼»¯MPU6050 »òÕß ICM20602
+  187            *
+  188            * @param    ÎÞ
+  189            *
+  190            * @return   0£º³õÊ¼»¯³É¹¦   1£ºÊ§°Ü
+C251 COMPILER V5.60.0,  LQ_IIC_Gyro                                                        13/07/24  23:46:37  PAGE 4   
+
+  191            *
+  192            * @note     Ê¹ÓÃÇ°ÏÈ³õÊ¼»¯IIC½Ó¿Ú
+  193            *
+  194            * @see      MPU6050_Init();
+  195            *
+  196            * @date     2019/6/12 ÐÇÆÚÈý
+  197            */
+  198          unsigned char MPU6050_Init(void)
+  199          {
+  200   1          int  res;
+  201   1          if (IIC_ICM42605)
+  202   1          {
+  203   2      //        MPU_Write_Byte(MPU_ADDR, device_config_reg,bit_soft_reset_chip_config);//chip soft reset
+  204   2      //        delayms(10);
+  205   2      //
+  206   2      //            MPU_Write_Byte(MPU_ADDR,reg_bank_sel,0x01);//Change to bank 1
+  207   2      //            MPU_Write_Byte(MPU_ADDR,intf_config4,0x03);//4 wire spi mode  ËÄÏßSPI  Ä¬ÈÏÖµ0x03
+  208   2      //            MPU_Write_Byte(MPU_ADDR,reg_bank_sel,0x00);
+  209   2      //            MPU_Write_Byte(MPU_ADDR,fifo_config_reg,0x40);//Stream-to-FIFO Mode  ÍÓÂÝÒÇYÖáÏÝ²¨ÂË²¨Æ÷µÄÆ
+             -µÂÊÑ¡Ôñ
+  210   2      //
+  211   2      //            res = MPU_Read_Byte(MPU_ADDR,int_source0_reg);
+  212   2      //            MPU_Write_Byte(MPU_ADDR,int_source0_reg,0x00);
+  213   2      //            MPU_Write_Byte(MPU_ADDR,fifo_config2_reg,0x00);// watermark
+  214   2      //            MPU_Write_Byte(MPU_ADDR,fifo_config3_reg,0x02);// watermark
+  215   2      //            MPU_Write_Byte(MPU_ADDR,int_source0_reg, (unsigned char)res);
+  216   2      //            MPU_Write_Byte(MPU_ADDR,fifo_config1_reg,0x63);// Enable the accel and gyro to the FIFO
+  217   2      //
+  218   2      //            MPU_Write_Byte(MPU_ADDR,reg_bank_sel,0x00);
+  219   2      //            MPU_Write_Byte(MPU_ADDR,int_config_reg,0x36);
+  220   2      //
+  221   2      //            MPU_Write_Byte(MPU_ADDR,reg_bank_sel, 0x00);
+  222   2      //            res = (MPU_Read_Byte(MPU_ADDR,int_source0_reg)|bit_int_fifo_ths_int1_en);
+  223   2      //            MPU_Write_Byte(MPU_ADDR,int_source0_reg, (unsigned char)res);
+  224   2      //
+  225   2      //            MPU_Write_Byte(MPU_ADDR,reg_bank_sel, 0x00);
+  226   2      //            res = ((MPU_Read_Byte(MPU_ADDR,accel_config0_reg)&0x1F)|(bit_accel_ui_fs_sel_8g));//8g
+  227   2      //            MPU_Write_Byte(MPU_ADDR,accel_config0_reg, (unsigned char)res);
+  228   2      //
+  229   2      //            MPU_Write_Byte(MPU_ADDR,reg_bank_sel, 0x00);
+  230   2      //            res = ((MPU_Read_Byte(MPU_ADDR,accel_config0_reg)&0xF0)|bit_accel_odr_50hz);
+  231   2      //            MPU_Write_Byte(MPU_ADDR,accel_config0_reg, (unsigned char)res);
+  232   2      //
+  233   2      //            MPU_Write_Byte(MPU_ADDR,reg_bank_sel, 0x00);
+  234   2      //            res = ((MPU_Read_Byte(MPU_ADDR,gyro_config0_reg)&0x1F)|(bit_gyro_ui_fs_sel_1000dps));
+  235   2      //            MPU_Write_Byte(MPU_ADDR,gyro_config0_reg,(unsigned char)res);
+  236   2      //
+  237   2      //            MPU_Write_Byte(MPU_ADDR,reg_bank_sel, 0x00);
+  238   2      //            res = ((MPU_Read_Byte(MPU_ADDR,gyro_config0_reg)&0xF0)|bit_gyro_odr_50hz);
+  239   2      //            MPU_Write_Byte(MPU_ADDR,gyro_config0_reg, (unsigned char)res);
+  240   2      //
+  241   2      //            MPU_Write_Byte(MPU_ADDR,reg_bank_sel, 0x00);
+  242   2      //            res = MPU_Read_Byte(MPU_ADDR,pwr_mgmt0_reg)|(bit_accel_mode_ln); // Accel on in LNM
+  243   2      //            MPU_Write_Byte(MPU_ADDR,pwr_mgmt0_reg, (unsigned char)res);
+  244   2      //            delayms(1);
+  245   2      //
+  246   2      //            MPU_Write_Byte(MPU_ADDR,reg_bank_sel, 0x00);
+  247   2      //            res = MPU_Read_Byte(MPU_ADDR,pwr_mgmt0_reg)|(bit_gyro_mode_ln); // Gyro on in LNM
+  248   2      //            MPU_Write_Byte(MPU_ADDR,pwr_mgmt0_reg,(unsigned char)res);
+  249   2                  delayms(1);
+  250   2                  return 0;
+  251   2          }
+  252   1          else
+  253   1          {
+  254   2              res = MPU_Read_Byte(MPU_ADDR,WHO_AM_I);           //¶ÁÈ¡MPU6050µÄID
+  255   2              if(res != Gyro_ID)                                 //Æ÷¼þIDÕýÈ·
+C251 COMPILER V5.60.0,  LQ_IIC_Gyro                                                        13/07/24  23:46:37  PAGE 5   
+
+  256   2                  return 1;
+  257   2      
+  258   2              res = 0;
+  259   2              res += MPU_Write_Byte(MPU_ADDR,MPU_PWR_MGMT1_REG,0X80);//¸´Î»MPU6050
+  260   2              delayms_mpu(100);  //ÑÓÊ±100ms
+  261   2              res += MPU_Write_Byte(MPU_ADDR,MPU_PWR_MGMT1_REG,0X00);//»½ÐÑMPU6050
+  262   2              res += MPU_Set_Gyro_Fsr(3);                      //ÍÓÂÝÒÇ´«¸ÐÆ÷,¡À2000dps
+  263   2              res += MPU_Set_Accel_Fsr(1);                     //¼ÓËÙ¶È´«¸ÐÆ÷,¡À4g
+  264   2              res += MPU_Set_Rate(1000);                       //ÉèÖÃ²ÉÑùÂÊ1000Hz
+  265   2              res += MPU_Write_Byte(MPU_ADDR,MPU_CFG_REG,0x02);      //ÉèÖÃÊý×ÖµÍÍ¨ÂË²¨Æ÷   98hz
+  266   2              res += MPU_Write_Byte(MPU_ADDR,MPU_INT_EN_REG,0X00);   //¹Ø±ÕËùÓÐÖÐ¶Ï
+  267   2              res += MPU_Write_Byte(MPU_ADDR,MPU_USER_CTRL_REG,0X00);//I2CÖ÷Ä£Ê½¹Ø±Õ
+  268   2              res += MPU_Write_Byte(MPU_ADDR,MPU_PWR_MGMT1_REG,0X01);//ÉèÖÃCLKSEL,PLL XÖáÎª²Î¿¼
+  269   2              res += MPU_Write_Byte(MPU_ADDR,MPU_PWR_MGMT2_REG,0X00);//¼ÓËÙ¶ÈÓëÍÓÂÝÒÇ¶¼¹¤×÷
+  270   2      
+  271   2              if(IIC_MPU9250)
+  272   2              {
+  273   3                  MPU_Write_Byte(MPU_ADDR,MPU_FIFO_EN_REG,0X00);  //¹Ø±ÕFIFO
+  274   3                  MPU_Write_Byte(MPU_ADDR,MPU_INTBP_CFG_REG,0X82);//INTÒý½ÅµÍµçÆ½ÓÐÐ§£¬¿ªÆôbypassÄ£Ê½
+  275   3                  res = MPU_Read_Byte(AK8963_ADDR,MPU_MAG_WIA);   //¶ÁÈ¡MPU9250µÄID
+  276   3                  if(res == AK8963_ID)                                //Æ÷¼þIDÕýÈ·
+  277   3                  {
+  278   4                      MPU_Write_Byte(AK8963_ADDR,MPU_MAG_CNTL2_REG,0X01);//Èí¼þÖØÖÃ
+  279   4                      delayms_mpu(100);
+  280   4                      MPU_Write_Byte(AK8963_ADDR,MPU_MAG_CNTL1_REG,0X16);//ÉèÖÃÎªµ¥´ÎÄ£Ê½£¬Êä³ö16bit
+  281   4                  }
+  282   3              }
+  283   2              return 0;
+  284   2          }
+  285   1      }
+  286          
+  287          /**
+  288            * @brief    ÉèÖÃÍÓÂÝÒÇ²âÁ¿·¶Î§
+  289            *
+  290            * @param    fsr:0,¡À250dps;1,¡À500dps;2,¡À1000dps;3,¡À2000dps
+  291            *
+  292            * @return   0 £ºÉèÖÃ³É¹¦
+  293            *
+  294            * @note     ÎÞ
+  295            *
+  296            * @see      MPU_Set_Gyro_Fsr(3);      //ÍÓÂÝÒÇ´«¸ÐÆ÷,¡À2000dps
+  297            *
+  298            * @date     2019/6/12 ÐÇÆÚÈý
+  299            */
+  300          unsigned char MPU_Set_Gyro_Fsr(unsigned char fsr)
+  301          {
+  302   1        return MPU_Write_Byte(MPU_ADDR,MPU_GYRO_CFG_REG,fsr<<3);
+  303   1      }
+  304          
+  305          /**
+  306            * @brief    ÉèÖÃ¼ÓËÙ¶È¼Æ²âÁ¿·¶Î§
+  307            *
+  308            * @param    fsr:0,¡À2g;1,¡À4g;2,¡À8g;3,¡À16g
+  309            *
+  310            * @return   0£ºÉèÖÃ³É¹¦
+  311            *
+  312            * @note     ÎÞ
+  313            *
+  314            * @see      MPU_Set_Accel_Fsr(1);     //¼ÓËÙ¶È´«¸ÐÆ÷,¡À4g
+  315            *
+  316            * @date     2019/6/12 ÐÇÆÚÈý
+  317            */
+  318          unsigned char MPU_Set_Accel_Fsr(unsigned char fsr)
+  319          {
+  320   1        return MPU_Write_Byte(MPU_ADDR,MPU_ACCEL_CFG_REG,fsr<<3);
+  321   1      }
+C251 COMPILER V5.60.0,  LQ_IIC_Gyro                                                        13/07/24  23:46:37  PAGE 6   
+
+  322          
+  323          /**
+  324            * @brief    ÉèÖÃÊý×ÖµÍÍ¨ÂË²¨
+  325            *
+  326            * @param    lpf:Êý×ÖµÍÍ¨ÂË²¨ÆµÂÊ(Hz)
+  327            *
+  328            * @return   0£ºÉèÖÃ³É¹¦
+  329            *
+  330            * @note     ÎÞ
+  331            *
+  332            * @see      MPU_Set_LPF(100);
+  333            *
+  334            * @date     2019/6/12 ÐÇÆÚÈý
+  335            */
+  336          unsigned char MPU_Set_LPF(uint16 lpf)
+  337          {
+  338   1        unsigned char  dat=0;
+  339   1        if(lpf>=188)dat=1;
+  340   1        else if(lpf>=98)dat=2;
+  341   1        else if(lpf>=42)dat=3;
+  342   1        else if(lpf>=20)dat=4;
+  343   1        else if(lpf>=10)dat=5;
+  344   1        else dat=6;
+  345   1        return MPU_Write_Byte(MPU_ADDR,MPU_CFG_REG,dat);//ÉèÖÃÊý×ÖµÍÍ¨ÂË²¨Æ÷
+  346   1      }
+  347          
+  348          /**
+  349            * @brief    ÉèÖÃ²ÉÑùÂÊ
+  350            *
+  351            * @param    rate:4~1000(Hz)
+  352            *
+  353            * @return   0£ºÉèÖÃ³É¹¦
+  354            *
+  355            * @note     ÎÞ
+  356            *
+  357            * @see      MPU_Set_Rate(1000);            //ÉèÖÃ²ÉÑùÂÊ1000Hz
+  358            *
+  359            * @date     2019/6/12 ÐÇÆÚÈý
+  360            */
+  361          unsigned char MPU_Set_Rate(uint16 rate)
+  362          {
+  363   1        unsigned char  dat;
+  364   1        if(rate>1000)rate=1000;
+  365   1        if(rate<4)rate=4;
+  366   1        dat=1000/rate-1;
+  367   1        MPU_Write_Byte(MPU_ADDR,MPU_SAMPLE_RATE_REG,dat);     //ÉèÖÃÊý×ÖµÍÍ¨ÂË²¨Æ÷
+  368   1        return MPU_Set_LPF(rate/2);                                 //×Ô¶¯ÉèÖÃLPFÎª²ÉÑùÂÊµÄÒ»°ë
+  369   1      }
+  370          
+  371          /**
+  372            * @brief    »ñÈ¡ÎÂ¶ÈÖµ
+  373            *
+  374            * @param    ÎÞ
+  375            *
+  376            * @return   ÎÂ¶ÈÖµ(À©´óÁË100±¶)
+  377            *
+  378            * @note     ÎÞ
+  379            *
+  380            * @see      signed short temp = MPU_Get_Temperature();
+  381            *
+  382            * @date     2019/6/12 ÐÇÆÚÈý
+  383            */
+  384          short MPU_Get_Temperature(void)
+  385          {
+  386   1        unsigned char  buf[2];
+  387   1        short raw;
+C251 COMPILER V5.60.0,  LQ_IIC_Gyro                                                        13/07/24  23:46:37  PAGE 7   
+
+  388   1        float temp;
+  389   1        MPU_Read_Len(MPU_ADDR,MPU_TEMP_OUTH_REG,2,buf);
+  390   1        raw=((uint16)buf[0]<<8)|buf[1];
+  391   1        temp=21+((double)raw)/333.87;
+  392   1        return (short)temp*100;
+  393   1      }
+  394          
+  395          /**
+  396            * @brief    »ñÈ¡ÍÓÂÝÒÇÖµ
+  397            *
+  398            * @param    gx,gy,gz:ÍÓÂÝÒÇx,y,zÖáµÄÔ­Ê¼¶ÁÊý(´ø·ûºÅ)
+  399            *
+  400            * @return   0£º¶ÁÈ¡³É¹¦
+  401            *
+  402            * @note     ÎÞ
+  403            *
+  404            * @see      signed short data[3];
+  405            * @see      MPU_Get_Gyroscope(&data[0], &data[1], &data[2]);
+  406            *
+  407            * @date     2019/6/12 ÐÇÆÚÈý
+  408            */
+  409          unsigned char MPU_Get_Gyroscope(signed short *gx,signed short *gy,signed short *gz)
+  410          {
+  411   1        unsigned char  buf[6],res;
+  412   1        res=MPU_Read_Len(MPU_ADDR,MPU_GYRO_XOUTH_REG,6,buf);
+  413   1        if(res==0)
+  414   1        {
+  415   2          *gx=((uint16)buf[0]<<8)|buf[1];
+  416   2          *gy=((uint16)buf[2]<<8)|buf[3];
+  417   2          *gz=((uint16)buf[4]<<8)|buf[5];
+  418   2        }
+  419   1        return res;
+  420   1      }
+  421          
+  422          /**
+  423            * @brief    »ñÈ¡¼ÓËÙ¶ÈÖµ
+  424            *
+  425            * @param    ax,ay,az:ÍÓÂÝÒÇx,y,zÖáµÄÔ­Ê¼¶ÁÊý(´ø·ûºÅ)
+  426            *
+  427            * @return   0£º¶ÁÈ¡³É¹¦
+  428            *
+  429            * @note     ÎÞ
+  430            *
+  431            * @see      signed short data[3];
+  432            * @see      MPU_Get_Accelerometer(&data[0], &data[1], &data[2]);
+  433            *
+  434            * @date     2019/6/12 ÐÇÆÚÈý
+  435            */
+  436          unsigned char MPU_Get_Accelerometer(signed short *ax,signed short *ay,signed short *az)
+  437          {
+  438   1        unsigned char  buf[6],res;
+  439   1        res=MPU_Read_Len(MPU_ADDR,MPU_ACCEL_XOUTH_REG,6,buf);
+  440   1        if(res==0)
+  441   1        {
+  442   2          *ax=((uint16)buf[0]<<8)|buf[1];
+  443   2          *ay=((uint16)buf[2]<<8)|buf[3];
+  444   2          *az=((uint16)buf[4]<<8)|buf[5];
+  445   2        }
+  446   1        return res;
+  447   1      }
+  448          
+  449          /**
+  450            * @brief    »ñÈ¡ ¼ÓËÙ¶ÈÖµ ½ÇËÙ¶ÈÖµ
+  451            *
+  452            * @param    ax,ay,az:ÍÓÂÝÒÇx,y,zÖáµÄÔ­Ê¼¶ÁÊý(´ø·ûºÅ)
+  453            * @param    gx,gy,gz:ÍÓÂÝÒÇx,y,zÖáµÄÔ­Ê¼¶ÁÊý(´ø·ûºÅ)
+C251 COMPILER V5.60.0,  LQ_IIC_Gyro                                                        13/07/24  23:46:37  PAGE 8   
+
+  454            *
+  455            * @return   0£º¶ÁÈ¡³É¹¦
+  456            *
+  457            * @note     ÎÞ
+  458            *
+  459            * @see      signed short data[6];
+  460            * @see      ICM_Get_Raw_data(&data[0], &data[1], &data[2],&data[3], &data[4], &data[5]);
+  461            *
+  462            */
+  463          unsigned char MPU_Get_Raw_data(signed short *ax,signed short *ay,signed short *az,signed short *gx,signed
+             - short *gy,signed short *gz)
+  464          {
+  465   1        unsigned char  buf[14],res;
+  466   1        if(IIC_ICM42605)
+  467   1        {
+  468   2          res=MPU_Read_Len(MPU_ADDR,0X1F,12,buf);
+  469   2          if(res==0)
+  470   2          {
+  471   3            *ax=((uint16)buf[0]<<8)|buf[1];
+  472   3            *ay=((uint16)buf[2]<<8)|buf[3];
+  473   3            *az=((uint16)buf[4]<<8)|buf[5];
+  474   3            *gx=((uint16)buf[6]<<8)|buf[7];
+  475   3            *gy=((uint16)buf[8]<<8)|buf[9];
+  476   3            *gz=((uint16)buf[10]<<8)|buf[11];
+  477   3          }
+  478   2          return res;
+  479   2        }
+  480   1        else
+  481   1        {
+  482   2          res=MPU_Read_Len(MPU_ADDR,MPU_ACCEL_XOUTH_REG,14,buf);
+  483   2          if(res==0)
+  484   2          {
+  485   3            *ax=((uint16)buf[0]<<8)|buf[1];
+  486   3            *ay=((uint16)buf[2]<<8)|buf[3];
+  487   3            *az=((uint16)buf[4]<<8)|buf[5];
+  488   3            *gx=((uint16)buf[8]<<8)|buf[9];
+  489   3            *gy=((uint16)buf[10]<<8)|buf[11];
+  490   3            *gz=((uint16)buf[11]<<8)|buf[13];
+  491   3          }
+  492   2          return res;
+  493   2        }
+  494   1      }
+  495          
+  496          /**
+  497          * @brief    »ñÈ¡´ÅÁ¦¼ÆÖµ
+  498          *
+  499          * @param    mx,my,mz:´ÅÁ¦¼ÆÒÇx,y,zÖáµÄÔ­Ê¼¶ÁÊý(´ø·ûºÅ)
+  500          *
+  501          * @return   0£º¶ÁÈ¡³É¹¦
+  502          *
+  503          * @note     ÎÞ
+  504          *
+  505          * @see      signed short data[3];
+  506          * @see      MPU9250_Get_Magnetometer(&data[0], &data[1], &data[2]);
+  507          *
+  508          * @date     2020/12/15 ÐÇÆÚ¶þ
+  509          */
+  510          unsigned char MPU9250_Get_Magnetometer(short *mx,short *my,short *mz)
+  511          {
+  512   1      
+  513   1        unsigned char  buf[6],res;
+  514   1        res=MPU_Read_Len(AK8963_ADDR,MPU_MAG_XOUTL_REG,6,buf);
+  515   1        if(res==0)
+  516   1        {
+  517   2          *mx=((uint16)buf[1]<<8)|buf[0];
+  518   2          *my=((uint16)buf[3]<<8)|buf[2];
+C251 COMPILER V5.60.0,  LQ_IIC_Gyro                                                        13/07/24  23:46:37  PAGE 9   
+
+  519   2          *mz=((uint16)buf[5]<<8)|buf[4];
+  520   2        }
+  521   1        MPU_Read_Byte(AK8963_ADDR,MPU_MAG_ST2_REG);
+  522   1        return res;
+  523   1      }
+  524          
+  525          /**
+  526            * @brief    IIC Á¬Ðø¶Á
+  527            *
+  528            * @param    addr:Æ÷¼þµØÖ·
+  529            * @param    reg :Òª¶ÁÈ¡µÄ¼Ä´æÆ÷µØÖ·
+  530            * @param    len :Òª¶ÁÈ¡µÄ³¤¶È
+  531            * @param    buf :¶ÁÈ¡µ½µÄÊý¾Ý´æ´¢Çø
+  532            *
+  533            * @return   0 £º¶ÁÈ¡³É¹¦
+  534            *
+  535            * @note     µ×²ãÇý¶¯ ÒÆÖ²Ê±ÐèÒªÐÞ¸Ä
+  536            *
+  537            * @see      unsigned char buf[14];
+  538            * @see      MPU_Read_Len(MPU_ADDR,MPU_ACCEL_XOUTH_REG,14,buf);
+  539            *
+  540            * @date     2019/6/12 ÐÇÆÚÈý
+  541            */
+  542          unsigned char MPU_Read_Len(unsigned char addr,unsigned char reg,unsigned char len,unsigned char *buf)
+  543          {
+  544   1        return IIC_ReadMultByteFromSlave(addr<<1, reg, len, buf);
+  545   1      }
+  546          
+  547          /**
+  548            * @brief    IIC Á¬ÐøÐ´
+  549            *
+  550            * @param    addr:Æ÷¼þµØÖ·
+  551            * @param    reg :ÒªÐ´ÈëµÄ¼Ä´æÆ÷µØÖ·
+  552            * @param    len :ÒªÐ´ÈëµÄ³¤¶È
+  553            * @param    buf :Ð´Èëµ½µÄÊý¾Ý´æ´¢Çø
+  554            *
+  555            * @return   0 £ºÐ´Èë³É¹¦
+  556            *
+  557            * @note     µ×²ãÇý¶¯ ÒÆÖ²Ê±ÐèÒªÐÞ¸Ä
+  558            *
+  559            * @see      unsigned char buf[14];
+  560            * @see      MPU9250_Write_Len(MPU9250_ADDR,MPU_ACCEL_XOUTH_REG,14,buf);
+  561            *
+  562            * @date     2021/7/1 ÐÇÆÚËÄ
+  563            */
+  564          unsigned char MPU_Write_Len(unsigned char addr,unsigned char reg,unsigned char len,unsigned char *buf)
+  565          {
+  566   1        return IIC_WriteMultByteToSlave(addr<<1, reg, len, buf);
+  567   1      }
+  568          
+  569          /**
+  570            * @brief    IIC Ð´Ò»¸ö¼Ä´æÆ÷
+  571            *
+  572            * @param    addr  :Æ÷¼þµØÖ·
+  573            * @param    reg   :¼Ä´æÆ÷µØÖ·
+  574            * @param    value :ÒªÐ´ÈëµÄÖµ
+  575            *
+  576            * @return   0 £º¶ÁÈ¡³É¹¦
+  577            *
+  578            * @note     µ×²ãÇý¶¯ ÒÆÖ²Ê±ÐèÒªÐÞ¸Ä
+  579            *
+  580            * @see      MPU_Write_Byte(MPU_ADDR,MPU_SAMPLE_RATE_REG,1);
+  581            *
+  582            * @date     2019/6/12 ÐÇÆÚÈý
+  583            */
+  584          unsigned char MPU_Write_Byte(unsigned char addr,unsigned char reg,unsigned char value)
+C251 COMPILER V5.60.0,  LQ_IIC_Gyro                                                        13/07/24  23:46:37  PAGE 10  
+
+  585          {
+  586   1        return IIC_WriteByteToSlave(addr<<1, reg, value);
+  587   1      }
+  588          
+  589          /**
+  590            * @brief    IIC ¶ÁÒ»¸ö¼Ä´æÆ÷
+  591            *
+  592            * @param    addr  :Æ÷¼þµØÖ·
+  593            * @param    reg   :¼Ä´æÆ÷µØÖ·
+  594            *
+  595            * @return   ¶ÁÈ¡µÄÖµ
+  596            *
+  597            * @note     µ×²ãÇý¶¯ ÒÆÖ²Ê±ÐèÒªÐÞ¸Ä
+  598            *
+  599            * @see      MPU_Read_Byte(MPU_ADDR,WHO_AM_I);
+  600            *
+  601            * @date     2019/6/12 ÐÇÆÚÈý
+  602            */
+  603          unsigned char MPU_Read_Byte(unsigned char addr,unsigned char reg)
+  604          {
+  605   1        unsigned char value[1];
+  606   1        MPU_Read_Len(addr, reg, 1, value);
+  607   1        return value[0];
+  608   1      }
+  609          /**
+  610            * @brief    LQLSM6DSRIIC¶ÁÈ¡IDº¯Êý
+  611            *
+  612            * @param    
+  613            *
+  614            *
+  615            * @note     ÎÞ
+  616            *
+  617            * @see      res = LQ_IIC_LSM60DSR_GetID(LSM6DSR_ADDR, WHO_AM_LSM6D); 
+  618            * @see      
+  619            *
+  620            * @date     2023/4/10 ÐÇÆÚÒ»
+  621            */
+  622          unsigned char LQ_IIC_LSM60DSR_GetID(unsigned char dev, unsigned char reg)
+  623          {
+  624   1          unsigned char ID[1];
+  625   1          IIC_ReadMultByteFromSlave(dev, reg, 1, ID);
+  626   1          return ID[0];
+  627   1      }
+  628          /**
+  629            * @brief    LQLSM6DSRIIC³õÊ¼»¯º¯Êý
+  630            *
+  631            * @param    
+  632            *
+  633            *
+  634            * @note     ÎÞ
+  635            *
+  636            * @see      LQ_IIC_LSM60DSR_Init();
+  637            * @see      
+  638            *
+  639            * @date     2023/4/10 ÐÇÆÚÒ»
+  640            */
+  641          void LQ_IIC_LSM60DSR_Init(void)
+  642          {
+  643   1          //¼ÓËÙ¶È¼Æ52HZ£¨ÇãÐ±½Ç¼ì²â¹¦ÄÜ¹¤×÷ÔÚ26HZ£¬Òò´Ë¼ÓËÙ¶È¼ÆODR±ØÐëÉèÖÃÎª>=26hz£©,2gÁ¿³Ì¡£
+  644   1          IIC_WriteByteToSlave(LSM6DSR_ADDR,LSM6DSR_CTRL1_XL,0X20);
+  645   1          //Ê¹ÄÜ¼ÓËÙ¶È¼Æx,y,zÖá
+  646   1          IIC_WriteByteToSlave(LSM6DSR_ADDR,LSM6DSR_CTRL9_XL,0X38);
+  647   1          //ÍÓÂÝÒÇµçÆ½´¥·¢£¬¼ÓËÙ¶È¼Æ¸ßÐÔÄÜÊ¹ÄÜ
+  648   1          IIC_WriteByteToSlave(LSM6DSR_ADDR,LSM6DSR_CTRL6_C,0X40|0x10);
+  649   1          //ÍÓÂÝÒÇ¸ßÐÔÄÜÊ¹ÄÜ
+  650   1          IIC_WriteByteToSlave(LSM6DSR_ADDR,LSM6DSR_CTRL7_G,0X80);
+C251 COMPILER V5.60.0,  LQ_IIC_Gyro                                                        13/07/24  23:46:37  PAGE 11  
+
+  651   1          //¼ÓËÙ¶È¼ÆINT2Òý½ÅÊ§ÄÜ,ÍÓÂÝÒÇÊý¾ÝINT2Ê¹ÄÜ
+  652   1          IIC_WriteByteToSlave(LSM6DSR_ADDR,LSM6DSR_INT2_CTRL,0X03);
+  653   1          //ÍÓÂÝÒÇ12.5hz  2000dps
+  654   1          IIC_WriteByteToSlave(LSM6DSR_ADDR,LSM6DSR_CTRL2_G,0X1C);
+  655   1          //Ê¹ÄÜÍÓÂÝÒÇx,y,zÖá
+  656   1          IIC_WriteByteToSlave(LSM6DSR_ADDR,LSM6DSR_CTRL10_C,0X38);
+  657   1      
+  658   1      //    //WAKE_UP INTERRUPT Configuration
+  659   1      //    MPU_Write_Byte(LSM6DSR_ADDR, LSM6DSR_CTRL1_XL,0x60);
+  660   1      //    MPU_Write_Byte(TAP_CFG,0x90);
+  661   1      //    MPU_Write_Byte(WAKE_UP_DUR,0x00);
+  662   1      //    MPU_Write_Byte(WAKE_UP_THS,0x02);
+  663   1      //    MPU_Write_Byte(MD1_CFG,0x20);
+  664   1      //    //6D Orientation Configuration
+  665   1      //    MPU_Write_Byte(TAP_THS_6D,0x40);
+  666   1      //    MPU_Write_Byte(CTRL8_XL,0x01);
+  667   1      }
+  668          /**
+  669            * @brief    LQLSM6DSRIIC¶ÁÈ¡º¯Êý
+  670            *
+  671            * @param    
+  672            *
+  673            * @param    ax,ay,az:ÍÓÂÝÒÇx,y,zÖáµÄÔ­Ê¼¶ÁÊý(´ø·ûºÅ)
+  674            * @param    gx,gy,gz:ÍÓÂÝÒÇx,y,zÖáµÄÔ­Ê¼¶ÁÊý(´ø·ûºÅ)
+  675            *
+  676            * @note     ÎÞ
+  677            *
+  678            * @see      LQ_IIC_LSM60DSR_Read(&accelerat_X, &accelerat_Y, &accelerat_Z, &gyro_X, &gyro_Y, &gyro_Z);
+  679            * @see      
+  680            *
+  681            * @date     2023/4/10 ÐÇÆÚÒ»
+  682            */
+  683          void LQ_IIC_LSM60DSR_Read(signed short *ax,signed short *ay,signed short *az,signed short *gx,signed shor
+             -t *gy,signed short *gz)
+  684          {
+  685   1         unsigned char buf_L[1], buf_H[1];
+  686   1          IIC_ReadMultByteFromSlave(LSM6DSR_ADDR, LSM6DSR_OUTX_L_GYRO, 1, buf_L);
+  687   1        IIC_ReadMultByteFromSlave(LSM6DSR_ADDR, LSM6DSR_OUTX_H_GYRO, 1, buf_H);
+  688   1          *gx=((unsigned short )buf_H[0]<<8)|buf_L[0];
+  689   1          IIC_ReadMultByteFromSlave(LSM6DSR_ADDR, LSM6DSR_OUTY_L_GYRO, 1, buf_L);
+  690   1        IIC_ReadMultByteFromSlave(LSM6DSR_ADDR, LSM6DSR_OUTY_H_GYRO, 1, buf_H);
+  691   1          *gy=((unsigned short )buf_H[0]<<8)|buf_L[0];
+  692   1          IIC_ReadMultByteFromSlave(LSM6DSR_ADDR, LSM6DSR_OUTZ_L_GYRO, 1, buf_L);
+  693   1        IIC_ReadMultByteFromSlave(LSM6DSR_ADDR, LSM6DSR_OUTZ_H_GYRO, 1, buf_H);
+  694   1          *gz=((unsigned short )buf_H[0]<<8)|buf_L[0];
+  695   1          IIC_ReadMultByteFromSlave(LSM6DSR_ADDR, LSM6DSR_OUTX_L_ACC, 1, buf_L);
+  696   1        IIC_ReadMultByteFromSlave(LSM6DSR_ADDR, LSM6DSR_OUTX_H_ACC, 1, buf_H);
+  697   1          *ax=((unsigned short )buf_H[0]<<8)|buf_L[0];
+  698   1          IIC_ReadMultByteFromSlave(LSM6DSR_ADDR, LSM6DSR_OUTY_L_ACC, 1, buf_L);
+  699   1        IIC_ReadMultByteFromSlave(LSM6DSR_ADDR, LSM6DSR_OUTY_H_ACC, 1, buf_H);
+  700   1          *ay=((unsigned short )buf_H[0]<<8)|buf_L[0];
+  701   1          IIC_ReadMultByteFromSlave(LSM6DSR_ADDR, LSM6DSR_OUTZ_L_ACC, 1, buf_L);
+  702   1        IIC_ReadMultByteFromSlave(LSM6DSR_ADDR, LSM6DSR_OUTZ_H_ACC, 1, buf_H);
+  703   1          *az=((unsigned short )buf_H[0]<<8)|buf_L[0];
+  704   1      }
+  705          /**
+  706            * @brief    LQLSM6DSRIIC²âÊÔº¯Êý
+  707            *
+  708            * @param    
+  709            *
+  710            * @return   ÎÞ
+  711            *
+  712            * @note     ÎÞ
+  713            *
+  714            * @see      Test_IIC_LQLSM6DSR();
+  715            * @see      
+C251 COMPILER V5.60.0,  LQ_IIC_Gyro                                                        13/07/24  23:46:37  PAGE 12  
+
+  716            *
+  717            * @date     2023/4/10 ÐÇÆÚÒ»
+  718            */
+  719          void Test_IIC_LQLSM6DSR(void)
+  720          {
+  721   1          signed short accelerat_X, accelerat_Y, accelerat_Z;
+  722   1          signed short gyro_X, gyro_Y, gyro_Z;
+  723   1          unsigned char res;
+  724   1          char  txt[30];
+  725   1      
+  726   1          IIC_Init();                  //IIC³õÊ¼»¯//IIC³õÊ¼»¯
+  727   1          delayms(100);
+  728   1      
+  729   1      
+  730   1          
+  731   1      
+  732   1          OLED_Init();                //LCD³õÊ¼»¯
+  733   1          delayms(100);
+  734   1          OLED_CLS();                 //LCDÇåÆÁ
+  735   1      
+  736   1          /*¶ÁÈ¡Éè±¸ID*/
+  737   1          res = LQ_IIC_LSM60DSR_GetID(LSM6DSR_ADDR, WHO_AM_LSM6D); 
+  738   1          
+  739   1         OLED_P14x16Str(8,0,(unsigned char*)"±±¾©ÁúÇñÖÇÄÜ¿Æ¼¼");    //×Ö·û´®ÏÔÊ¾
+  740   1         sprintf(txt,"ID:0X%2x",res);
+  741   1         OLED_P6x8Str(70,2,txt);     // ×Ö·û´®ÏÔÊ¾      
+  742   1          
+  743   1         LQ_IIC_LSM60DSR_Init();
+  744   1          while(1)
+  745   1          {
+  746   2              LQ_IIC_LSM60DSR_Read(&accelerat_X, &accelerat_Y, &accelerat_Z, &gyro_X, &gyro_Y, &gyro_Z);
+  747   2      /*ÆÁÄ»ÏÔÊ¾Ñ¡Ôñ*/
+  748   2      
+  749   2              sprintf((char*)txt,"ax:%06d",accelerat_X);
+  750   2              OLED_P6x8Str(0,2,txt);
+  751   2              sprintf((char*)txt,"ay:%06d",accelerat_Y);
+  752   2              OLED_P6x8Str(0,3,txt);
+  753   2              sprintf((char*)txt,"az:%06d",accelerat_Z);
+  754   2              OLED_P6x8Str(0,4,txt);
+  755   2              sprintf((char*)txt,"gx:%06d",gyro_X);
+  756   2              OLED_P6x8Str(0,5,txt);
+  757   2              sprintf((char*)txt,"gy:%06d",gyro_Y);
+  758   2              OLED_P6x8Str(0,6,txt);
+  759   2              sprintf((char*)txt,"gz:%06d",gyro_Z);
+  760   2              OLED_P6x8Str(0,7,txt);
+  761   2              delayms(10);
+  762   2          }
+  763   1      }
+  764          
+
+
+Module Information          Static   Overlayable
+------------------------------------------------
+  code size            =      2904     ------
+  ecode size           =    ------     ------
+  data size            =    ------     ------
+  idata size           =    ------     ------
+  pdata size           =    ------     ------
+  xdata size           =    ------     ------
+  xdata-const size     =    ------     ------
+  edata size           =        25        222
+  bit size             =    ------     ------
+  ebit size            =    ------     ------
+  bitaddressable size  =    ------     ------
+  ebitaddressable size =    ------     ------
+  far data size        =    ------     ------
+  huge data size       =    ------     ------
+C251 COMPILER V5.60.0,  LQ_IIC_Gyro                                                        13/07/24  23:46:37  PAGE 13  
+
+  const size           =    ------     ------
+  hconst size          =       192     ------
+End of Module Information.
+
+
+C251 COMPILATION COMPLETE.  0 WARNING(S),  0 ERROR(S)

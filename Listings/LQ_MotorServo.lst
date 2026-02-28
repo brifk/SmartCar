@@ -1,0 +1,576 @@
+C251 COMPILER V5.60.0,  LQ_MotorServo                                                      13/07/24  23:46:42  PAGE 1   
+
+
+C251 COMPILER V5.60.0, COMPILATION OF MODULE LQ_MotorServo
+OBJECT MODULE PLACED IN .\Objects\LQ_MotorServo.obj
+COMPILER INVOKED BY: E:\Keil_v5\C251\BIN\C251.EXE LQ_lib\driver\LQ_MotorServo.c XSMALL INTR2 BROWSE INCDIR(.\user;.\LQ_l
+                    -ib\app;.\LQ_lib\ddc;.\LQ_lib\driver) DEBUG PRINT(.\Listings\LQ_MotorServo.lst) TABS(2) OBJECT(.\Objects\LQ_MotorServo.ob
+                    -j) 
+
+stmt  level    source
+
+    1          /*LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL
+    2           【平    台】北京龙邱智能科技STC32G12K128 LQFP64核心板
+    3           【编    写】chiusir
+    4           【E-mail  】chiusir@163.com
+    5           【软件版本】V1.1 版权所有，单位使用请先联系授权
+    6           【最后更新】2022年3月8日
+    7           【相关信息参考下列地址】
+    8           【网    站】http://www.lqist.cn
+    9           【淘宝店铺】http://longqiu.taobao.com
+   10           ------------------------------------------------
+   11           【IDE】STC32
+   12           【Target 】 keil5.2及以上
+   13           【SYS PLL】 35MHz使用内部晶振，通过
+   14          =================================================================
+   15          stc-isp下载时, 选择时钟 35MHZ
+   16          QQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQ*/
+   17          #include "include.h"
+   18          
+   19          #define USEDRV8701 // 使用不同的驱动，定义不同的宏定义
+   20          // #define USE7843OR7971//使用不同的驱动，定义不同的宏定义
+   21          
+   22          #define PWM1_0 0x00 // P:P1.0  N:P1.1
+   23          #define PWM1_1 0x01 // P:P2.0  N:P2.1
+   24          #define PWM1_2 0x02 // P:P6.0  N:P6.1
+   25          
+   26          #define PWM2_0 0x00 // P:P1.2/P5.4  N:P1.3
+   27          #define PWM2_1 0x04 // P:P2.2  N:P2.3
+   28          #define PWM2_2 0x08 // P:P6.2  N:P6.3
+   29          
+   30          #define PWM3_0 0x00 // P:P1.4  N:P1.5
+   31          #define PWM3_1 0x10 // P:P2.4  N:P2.5
+   32          #define PWM3_2 0x20 // P:P6.4  N:P6.5
+   33          
+   34          #define PWM4_0 0x00 // P:P1.6  N:P1.7
+   35          #define PWM4_1 0x40 // P:P2.6  N:P2.7
+   36          #define PWM4_2 0x80 // P:P6.6  N:P6.7
+   37          #define PWM4_3 0xC0 // P:P3.4  N:P3.3
+   38          
+   39          #define PWM5_0 0x00 // P2.0
+   40          #define PWM5_1 0x01 // P1.7
+   41          #define PWM5_2 0x02 // P0.0
+   42          #define PWM5_3 0x03 // P7.4
+   43          
+   44          #define PWM6_0 0x00 // P2.1
+   45          #define PWM6_1 0x04 // P5.4
+   46          #define PWM6_2 0x08 // P0.1
+   47          #define PWM6_3 0x0C // P7.5
+   48          
+   49          #define PWM7_0 0x00 // P2.2
+   50          #define PWM7_1 0x10 // P3.3
+   51          #define PWM7_2 0x20 // P0.2
+   52          #define PWM7_3 0x30 // P7.6
+   53          
+   54          #define PWM8_0 0x00 // P2.3
+   55          #define PWM8_1 0x40 // P3.4
+   56          #define PWM8_2 0x80 // P0.3
+   57          #define PWM8_3 0xC0 // P7.7
+C251 COMPILER V5.60.0,  LQ_MotorServo                                                      13/07/24  23:46:42  PAGE 2   
+
+   58          
+   59          #define ENO5P 0x01
+   60          #define ENO6P 0x04
+   61          #define ENO7P 0x10
+   62          #define ENO8P 0x40
+   63          #define ENO1P 0x01
+   64          #define ENO1N 0x02
+   65          #define ENO2P 0x04
+   66          #define ENO2N 0x08
+   67          #define ENO3P 0x10
+   68          #define ENO3N 0x20
+   69          #define ENO4P 0x40
+   70          #define ENO4N 0x80
+   71          
+   72          u16 PWM1_Duty;
+   73          u16 PWM2_Duty;
+   74          u16 PWM3_Duty;
+   75          u16 PWM4_Duty;
+   76          pid_param_t pid1;
+   77          /*LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL
+   78          【函数名】void MotorInit(u16 freq)
+   79          【功  能】电机PWM初始化
+   80          【参数值】int Encoder 编码器脉采集的冲数
+   81          【参数值】int Target  期望脉冲数
+   82          【返回值】电机PWM
+   83          【作  者】chiusir
+   84          【最后更新】2021年1月22日
+   85          【软件版本】V1.0
+   86          【调用举例】驱动电机  TIM4_PWM_Init(1000-1);  //1KHZ周期
+   87          QQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQ*/
+   88          #ifdef USE7843OR7971
+               void MotorInit(u16 freq)
+               {
+                 P_SW2 |= 0x80;
+                 PWMB_PS = 0xff;                            // 切换PWM引脚为 7.4 7.5 7.6 7.7
+                 PWMB_PSCRL = (MAIN_Fosc / PWMB_CLOCK) - 1; // 主频为22M,PWM分频到10M范围
+                 PWMB_CCER1 = 0x00;                         // 写 CCMRx 前必须先清零 CCxE 关闭通道
+                 PWMB_CCER2 = 0x00;
+                 PWMB_CCMR1 = 0x60; // 通道模式配置
+                 PWMB_CCMR2 = 0x60;
+                 PWMB_CCMR3 = 0x60;
+                 PWMB_CCMR4 = 0x60;
+                 PWMB_CCER1 = 0x33; // 配置通道输出使能和极性
+                 PWMB_CCER2 = 0x33;
+               
+                 PWMB_ARRH = (u8)((PWMB_CLOCK / freq) >> 8); // 设置周期时间，从0计数到设定数值
+                 PWMB_ARRL = (u8)(PWMB_CLOCK / freq);        //
+               
+                 PWMB_CCR1H = 0;
+                 PWMB_CCR1L = 20; // 设置占空比时间
+                 PWMB_CCR2H = 0;
+                 PWMB_CCR2L = 20; // 设置占空比时间
+                 PWMB_CCR3H = 0;
+                 PWMB_CCR3L = 20; // 设置占空比时间
+                 PWMB_CCR4H = 0;
+                 PWMB_CCR4L = 20; // 设置占空比时间
+               
+                 PWMB_ENO = 0x00;
+                 PWMB_ENO |= ENO5P; // 使能输出
+                 PWMB_ENO |= ENO6P; // 使能输出
+                 PWMB_ENO |= ENO7P; // 使能输出
+                 PWMB_ENO |= ENO8P; // 使能输出
+                 PWMB_PS = 0x00;    // 高级 PWM 通道输出脚选择位
+                 PWMB_PS |= PWM5_3; // 选择 PWM5_3 通道
+                 PWMB_PS |= PWM6_3; // 选择 PWM6_3 通道 //高级 PWM 通道 4P 输出脚选择位, 0x00:P1.6, 0x40:P2.6, 0x80:P6.6
+             -, 0xC0:P3.4
+C251 COMPILER V5.60.0,  LQ_MotorServo                                                      13/07/24  23:46:42  PAGE 3   
+
+                 PWMB_PS |= PWM7_3;
+                 PWMB_PS |= PWM8_3;
+                 PWMB_BKR = 0x80;  // 使能主输出
+                 PWMB_CR1 |= 0x01; // 开始计时
+                 P_SW2 &= 0x7f;
+               }
+               #elif defined USEDRV8701
+  130          void MotorInit(u16 freq)
+  131          {
+  132   1      
+  133   1        P_SW2 |= 0x80;
+  134   1        PWMB_PSCRL = (MAIN_Fosc / PWMB_CLOCK) - 1; // 主频为35M,PWM分频到10M范围
+  135   1      
+  136   1        PWMB_CCER1 = 0x00; // 写 CCMRx 前必须先清零 CCxE 关闭通道
+  137   1        PWMB_CCER2 = 0x00;
+  138   1        PWMB_CCMR1 = 0x64; // 通道模式配置 PWM1模式
+  139   1        PWMB_CCMR2 = 0x64;
+  140   1        PWMB_CCMR3 = 0x60;
+  141   1        PWMB_CCMR4 = 0x60;
+  142   1        PWMB_CCER1 = 0x55; // 配置通道输出使能和极性
+  143   1        PWMB_CCER2 = 0x55;
+  144   1      
+  145   1        PWMB_ARRH = (u8)((PWMB_CLOCK / freq) >> 8); // 设置周期时间，从0计数到设定数值
+  146   1        PWMB_ARRL = (u8)(PWMB_CLOCK / freq);        //
+  147   1      
+  148   1        PWMB_CCR1H = 0;
+  149   1        PWMB_CCR1L = 0; // 设置占空比时间
+  150   1        PWMB_CCR3H = 0;
+  151   1        PWMB_CCR3L = 0; // 设置占空比时间   // 一开始为100 200 100 200
+  152   1      
+  153   1        PWMB_CR1 |= 0x80;  // 自动预装载允许
+  154   1        PWMB_CR1 &= ~0x70; // 边沿对齐  向上计数
+  155   1      
+  156   1        PWMB_ENO = 0x00;
+  157   1        PWMB_ENO |= ENO5P; // 使能输出
+  158   1        // PWMB_ENO |= ENO6P;//使能输出
+  159   1        PWMB_ENO |= ENO7P; // 使能输出
+  160   1        // PWMB_ENO |= ENO8P;//使能输出
+  161   1        PWMB_PS = 0x00;    // 高级 PWM 通道输出脚选择位
+  162   1        PWMB_PS |= PWM5_3; // 选择 PWM5_3 通道
+  163   1        // PWMB_PS |= PWM6_3;//选择 PWM6_3 通道 //高级 PWM 通道 4P 输出脚选择位, 0x00:P1.6, 0x40:P2.6, 0x80:P6.
+             -6, 0xC0:P3.4
+  164   1        PWMB_PS |= PWM7_3;
+  165   1        // PWMB_PS |= PWM8_3;
+  166   1        PWMB_BKR = 0x80;  // 使能主输出
+  167   1        PWMB_CR1 |= 0x01; // 开始计时
+  168   1      
+  169   1        P7M1 = 0;
+  170   1        P7M0 = 0xA0; // P75,P77设置为推挽输出，强上拉，要加限流电阻
+  171   1        P7PU |= 0xA0;
+  172   1      
+  173   1        P_SW2 &= 0x7f;
+  174   1      }
+  175          #endif
+  176          /*LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL
+  177          【函数名】void MotorCtrl(float motor1, float motor2)
+  178          【功  能】电机控制函数
+  179          【参数值】motor1   ： 电机1占空比
+  180          【参数值】motor2   ： 电机2占空比
+  181          【返回值】电机PWM
+  182          【作  者】chiusir
+  183          【最后更新】2021年1月22日
+  184          【软件版本】V1.0
+  185          【调用举例】 MotorCtrl (1000,-2000) //两个电机一正一反转动
+  186          QQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQ*/
+  187          #ifdef USE7843OR7971
+C251 COMPILER V5.60.0,  LQ_MotorServo                                                      13/07/24  23:46:42  PAGE 4   
+
+               void MotorCtrl(int16_t motor1, int16_t motor2)
+               {
+                 if (motor1 < 0)
+                 {
+                   motor1 = 0 - motor1;
+                   P_SW2 |= 0x80;
+                   PWMB_CCR1H = 0; // 设置占空比时间
+                   PWMB_CCR1L = 0;
+                   PWMB_CCR2H = (u8)(motor1 >> 8); // 设置占空比时间
+                   PWMB_CCR2L = (u8)(motor1);
+                   P_SW2 &= 0x7f;
+                 }
+                 else
+                 {
+                   P_SW2 |= 0x80;
+                   PWMB_CCR1H = (u8)(motor1 >> 8); // 设置占空比时间
+                   PWMB_CCR1L = (u8)(motor1);
+                   PWMB_CCR2H = 0; // 设置占空比时间
+                   PWMB_CCR2L = 0;
+                   P_SW2 &= 0x7f;
+                 }
+                 if (motor2 < 0)
+                 {
+                   motor2 = 0 - motor2;
+                   P_SW2 |= 0x80;
+                   PWMB_CCR3H = 0; // 设置占空比时间
+                   PWMB_CCR3L = 0;
+                   PWMB_CCR4H = (u8)(motor2 >> 8); // 设置占空比时间
+                   PWMB_CCR4L = (u8)(motor2);
+                   P_SW2 &= 0x7f;
+                 }
+                 else
+                 {
+                   P_SW2 |= 0x80;
+                   PWMB_CCR3H = (u8)(motor2 >> 8); // 设置占空比时间
+                   PWMB_CCR3L = (u8)(motor2);
+                   PWMB_CCR4H = 0; // 设置占空比时间
+                   PWMB_CCR4L = 0;
+                   P_SW2 &= 0x7f;
+                 }
+               }
+               #elif defined USEDRV8701
+  230          void MotorCtrl(int16_t motor1, int16_t motor2)
+  231          {
+  232   1        if (motor1 < 0)
+  233   1        {
+  234   2          motor1 = 0 - motor1;
+  235   2          P_SW2 |= 0x80;
+  236   2          PWMB_CCR1H = (u8)(motor1 >> 8); // 设置占空比时间
+  237   2          PWMB_CCR1L = (u8)(motor1);
+  238   2          P75 = 1;
+  239   2      
+  240   2          P_SW2 &= 0x7f;
+  241   2        }
+  242   1        else
+  243   1        {
+  244   2          P_SW2 |= 0x80;
+  245   2          PWMB_CCR1H = (u8)(motor1 >> 8); // 设置占空比时间
+  246   2          PWMB_CCR1L = (u8)(motor1);
+  247   2          P75 = 0;
+  248   2          P_SW2 &= 0x7f;
+  249   2        }
+  250   1      
+  251   1        if (motor2 < 0)
+  252   1        {
+  253   2          motor2 = 0 - motor2;
+C251 COMPILER V5.60.0,  LQ_MotorServo                                                      13/07/24  23:46:42  PAGE 5   
+
+  254   2          P_SW2 |= 0x80;
+  255   2          PWMB_CCR3H = (u8)(motor2 >> 8); // 设置占空比时间
+  256   2          PWMB_CCR3L = (u8)(motor2);
+  257   2          P77 = 1;
+  258   2          P_SW2 &= 0x7f;
+  259   2        }
+  260   1        else
+  261   1        {
+  262   2          P_SW2 |= 0x80;
+  263   2          PWMB_CCR3H = (u8)(motor2 >> 8); // 设置占空比时间
+  264   2          PWMB_CCR3L = (u8)(motor2);
+  265   2          P77 = 0;
+  266   2          P_SW2 &= 0x7f;
+  267   2        }
+  268   1      }
+  269          #endif
+  270          /*LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL
+  271          【函数名】TestMotor(void)
+  272          【功  能】测试标定输出PWM控制电机
+  273          【参数值】无
+  274          【参数值】无
+  275          【返回值】无
+  276          【作  者】chiusir
+  277          【最后更新】2021年1月22日
+  278          【软件版本】V1.0
+  279          【调用举例】
+  280          【注意事项】注意，一定要对电机输出进行限制
+  281          使用龙邱母板测试电机及驱动流程：
+  282          1.先使用万用表测量电池电压，务必保证电池电压在7V以上，否则无力不反应！
+  283          2.接好母板到驱动板的信号线及电源线；
+  284          3.接好驱动板到电机的导线；
+  285          4.烧写程序并运行，确定电机能正常转动后，开启驱动板电源开关；
+  286          5.按键K0/K1确定电机转动速度及方向；
+  287          6.如果出现疯转，按下K1键返回低速模式，或者直接关闭驱动板电源！
+  288          QQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQ*/
+  289          void TestMotor(void)
+  290          {
+  291   1        int duty = 250;
+  292   1        char txt[16];
+  293   1        OLED_Init();
+  294   1        OLED_CLS(); // 清屏
+  295   1        OLED_P6x8Str(2, 0, "LQ Motor Test");
+  296   1        MotorInit(MOTOR_FREQUENCY); // 电机初始化
+  297   1        while (1)
+  298   1        {
+  299   2          int k = KEY_Read(KEY0);
+  300   2          short enc1 = Read_Encoder(1);
+  301   2          short enc2 = Read_Encoder(2);
+  302   2          if (k == 0)
+  303   2          {
+  304   3            MotorCtrl(0, 0);
+  305   3            break;
+  306   3          }
+  307   2          else
+  308   2          {
+  309   3            MotorCtrl(duty+100, -duty);   // 右轮正数，左轮负数
+  310   3          }
+  311   2          LED_Ctrl(LED0, RVS); // 电平翻转,LED闪烁
+  312   2          Speedshow(duty, duty, enc1, enc2);  // 右轮读数为负数，左轮读数为正数
+  313   2          delayms(50);        // 延时等待
+  314   2        }
+  315   1        Test_OLED();
+  316   1      }
+*** WARNING C47 IN LINE 292 OF LQ_lib\driver\LQ_MotorServo.c: 'txt': unreferenced local variable
+  317          /*LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL
+  318          【函数名】void ServoInit(u16 freq)
+C251 COMPILER V5.60.0,  LQ_MotorServo                                                      13/07/24  23:46:42  PAGE 6   
+
+  319          【功  能】舵机PWM初始化
+  320          【参数值】u16 freq,期望频率，范围0--10000
+  321          【参数值】无
+  322          【返回值】无
+  323          【作  者】chiusir
+  324          【最后更新】2021年1月22日
+  325          【软件版本】V1.0
+  326          【调用举例】驱动1个舵机 ServoInit(100);  //100HZ周期
+  327          QQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQ*/
+  328          void ServoInit(u16 freq)
+  329          {
+  330   1        P_SW2 |= 0x80;
+  331   1        // PWM1_PSCRL = 16; //分频范围  fcn_cnt=fck_psc/(PSCR[15:0]+1)
+  332   1        PWMA_PSCRL = MAIN_Fosc / PWMA_CLOCK - 1; // 主频为30M,PWM分频到1M范围
+  333   1        PWMA_CCER2 = 0x00;                       // 写 CCMRx 前必须先清零 CCxE 关闭通道
+  334   1        PWMA_CCMR4 = 0x60;                       // 设置 PWM4 模式1 输出
+  335   1        PWMA_CCER2 = 0x55;                       // 使能 CC4E 通道
+  336   1      
+  337   1        PWMA_ARRH = (u8)((PWMA_CLOCK / freq) >> 8); // 设置周期时间，从0计数到设定数值
+  338   1        PWMA_ARRL = (u8)(PWMA_CLOCK / freq);        //
+  339   1      
+  340   1        PWMA_CCR4H = (u8)((Servo_Center) >> 8); // 舵机中值
+  341   1        PWMA_CCR4L = (u8)(Servo_Center);        //
+  342   1      
+  343   1        PWMA_ENO |= 0x80; // 使能 PWM4N 输出
+  344   1        PWMA_PS |= 0x00;  // 高级 PWM 通道 4N 输出脚选择位, 0x00:P1.7, 0x40:P2.7, 0x80:P6.7, 0xC0:P3.3
+  345   1      
+  346   1        PWMA_BKR = 0x80;  // 使能主输出
+  347   1        PWMA_CR1 |= 0x01; // 开始计时
+  348   1        P_SW2 &= 0x7f;
+  349   1      }
+  350          /*LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL
+  351          【函数名】void ServoCtrl (uint16_t duty)
+  352          【功  能】舵机转角函数，由于小车拉杆范围限制，较小
+  353          【参数值】short duty，占空比，范围0--10000；
+  354          【参数值】int Target  期望脉冲数
+  355          【返回值】电机PWM
+  356          【作  者】chiusir
+  357          【最后更新】2021年1月22日
+  358          【软件版本】V1.0
+  359          【调用举例】ServoCtrl (1500);//舵机中值
+  360          QQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQ*/
+  361          void ServoCtrl(uint16_t duty)
+  362          {
+  363   1        /*
+  364   1        if (duty >= Servo_Left_Max)                  //限制幅值
+  365   1        duty = Servo_Left_Max;
+  366   1          else if (duty < Servo_Right_Min)          //限制幅值
+  367   1        duty = Servo_Right_Min;
+  368   1        */
+  369   1        P_SW2 |= 0x80;
+  370   1        PWMA_CCR4H = (u8)(duty >> 8); // 设置占空比时间
+  371   1        PWMA_CCR4L = (u8)(duty);
+  372   1        P_SW2 &= 0x7f;
+  373   1      }
+  374          /*LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL
+  375          【函数名】Test_Servo(void)
+  376          【功  能】舵机PWM初始化，测试标定输出PWM控制SD5/S3010舵机
+  377          【参数值】无
+  378          【参数值】无
+  379          【返回值】无
+  380          【作  者】chiusir
+  381          【最后更新】2021年1月22日
+  382          【软件版本】V1.0
+  383          【调用举例】
+  384          【注意事项】注意，一定要对舵机打角进行限制
+C251 COMPILER V5.60.0,  LQ_MotorServo                                                      13/07/24  23:46:42  PAGE 7   
+
+  385          使用龙邱母板测试舵机流程：
+  386          1.先使用万用表测量电池电压，务必保证电池电压在7V以上，否则无力不反应！
+  387          2.然后确定舵机供电电压，SD5舵机用5V供电，S3010用6-7V供电，SD012舵机用5V供电！！！
+  388          3.把舵机的舵盘去掉，让舵机可以自由转动；
+  389          4.烧写程序并运行，让舵机转动到中值附近；如果没反应重复1-2步，或者调整舵机的PWM频率计占空比，能受控为准；
+  390          5.舵机受控后用手轻转，舵机会吱吱响，对抗转动，此时可以装上舵盘；
+  391          6.按键K0/K1确定舵机的左右转动极限，并记下来，作为后续限幅防止舵机堵转烧毁！
+  392          QQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQ*/
+  393          void TestServo(void)
+  394          {
+  395   1        char txt[16];
+  396   1        u16 duty = Servo_Center;
+  397   1      
+  398   1        OLED_CLS(); // 清屏
+  399   1        OLED_P6x8Str(2, 0, "LQ Servo Test");
+  400   1        ServoInit(50);           // 舵机初始化，频率为100Hz
+  401   1        ServoCtrl(Servo_Center); // 舵机中值
+  402   1        while (1)
+  403   1        {
+  404   2          if (!KEY_Read(KEY0))
+  405   2          {
+  406   3            if (duty > 100) // 防止duty超
+  407   3            {
+  408   4              duty -= 10; // 标定的时候，可以把步长改小点，比如10
+  409   4            }
+  410   3          }
+  411   2          if (!KEY_Read(KEY1))
+  412   2          {
+  413   3            duty = Servo_Center;
+  414   3          }
+  415   2          if (!KEY_Read(KEY2))
+  416   2          {
+  417   3            duty += 10;
+  418   3          }
+  419   2          ServoCtrl(duty);
+  420   2          sprintf(txt, "Servo:%05d ", duty);
+  421   2          OLED_P6x8Str(1, 2, txt); // 显示
+  422   2          LED_Ctrl(LED0, RVS);     // LED闪烁;
+  423   2          delayms(100);
+  424   2        }
+  425   1      }
+  426          /*LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL
+  427          【函数名】void ServoCtrl (uint16_t duty)
+  428          【功  能】舵机转角函数，由于小车拉杆范围限制，较小
+  429          【参数值】short duty，占空比，范围0--10000；
+  430          【参数值】int Target  期望脉冲数
+  431          【返回值】电机PWM
+  432          【作  者】chiusir
+  433          【最后更新】2021年1月22日
+  434          【软件版本】V1.0
+  435          【调用举例】ServoCtrl (1500);//舵机中值
+  436          QQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQ*/
+  437          
+  438          // float error_1 = 0;
+  439          // float error_2 = 0;
+  440          // float last_error_1 = 0;
+  441          // float last_last_error_1 = 0;
+  442          // float duty_1 = 0;
+  443          // float add_1 = 0;
+  444          // float last_error_2 = 0;
+  445          // float last_last_error_2 = 0;
+  446          // float duty_2 = 0;
+  447          // float add_2 = 0;
+  448          // float p = 0.1;
+  449          // float i = 0.1;
+  450          // float d = 0.1; // 关键的pid参数
+C251 COMPILER V5.60.0,  LQ_MotorServo                                                      13/07/24  23:46:42  PAGE 8   
+
+  451          
+  452          // short Zhenfu(short a)
+  453          // {
+  454          //   short temp = 0;
+  455          //   if (a < 0)
+  456          //   {
+  457          //     temp = -a;
+  458          //   }
+  459          //   else
+  460          //   {
+  461          //     temp = a;
+  462          //   }
+  463          //   return temp;
+  464          // }
+  465          
+  466          // void PIDspeedcontrol(int32 target_1, int32 target_2) // target1和target2都是编码器的预算值
+  467          // {
+  468          //   short speed_1 = Read_Encoder(1); // 返回short值
+  469          //   short speed_2 = Read_Encoder(2);
+  470          //   speed_1 = Zhenfu(speed_1);
+  471          //   speed_2 = Zhenfu(speed_2);
+  472          //   error_1 = target_1 - speed_1;
+  473          //   error_2 = target_2 - speed_2;
+  474          //   add_1 = p * (error_1 - last_error_1) + i * (error_1) + d * (error_1 + last_last_error_1 - 2 * last_e
+             -rror_1);
+  475          //   last_last_error_1 = last_error_1;
+  476          //   last_error_1 = error_1;
+  477          //   duty_1 += add_1;
+  478          //   add_2 = p * (error_2 - last_error_2) + i * (error_2) + d * (error_2 + last_last_error_2 - 2 * last_e
+             -rror_2);
+  479          //   duty_2 += add_2;
+  480          //   last_last_error_2 = last_error_2;
+  481          //   last_error_2 = error_2;
+  482          //   if (duty_1 > 500 && duty_1 < -500)
+  483          //     duty_1 = 500;
+  484          //   if (duty_2 > 500 && duty_1 < -500)
+  485          //     duty_2 = 500; // 限制速度
+  486          //   MotorCtrl(duty_1, duty_2);
+  487          //   Speedshow(duty_1, duty_2, speed_1, speed_2);
+  488          //   delayms(50);
+  489          // }
+  490          
+  491          void speedinit(pid_param_t *pid)
+  492          {
+  493   1        PidInit(&pid);
+*** WARNING C98 IN LINE 493 OF LQ_lib\driver\LQ_MotorServo.c: parameter 1: pointer to different objects
+*** WARNING C91 IN LINE 493 OF LQ_lib\driver\LQ_MotorServo.c: '&': pointer to different objects
+  494   1        pid->kp = 0.06;
+  495   1        pid->ki = 0.08;
+  496   1        pid->kd = 0.03;
+  497   1      }
+  498          
+  499          /*
+  500          往前走左轮（即enc1读取值）为正，右轮（即enc2读取值）为负
+  501          MotorCtrl(右轮，左轮)，右轮前进输入正数，左轮前进输入负数;
+  502          */
+  503          void PIDspeedcontrol(int32 target_l,int32 target_r,float dir_out)
+  504          {
+  505   1        short enc1 = Read_Encoder(1); // 左轮读取值
+  506   1        short enc2 = Read_Encoder(2); // 右轮读取值  
+  507   1        short error = 0;
+  508   1        int pwm_l = 0;
+  509   1        int pwm_r = 0;
+  510   1        short error_l = target_l - enc1;  // target_l为正数，enc1为正数，error_l为正数
+  511   1        short error_r = target_r - enc2;  // target_r为负数，enc2为负数，error_r为负数
+  512   1        error = (error_l - error_r)/2;
+C251 COMPILER V5.60.0,  LQ_MotorServo                                                      13/07/24  23:46:42  PAGE 9   
+
+  513   1        PidIncCtrl(&pid1, error);   // pid1.out为正数
+  514   1        pwm_r = pid1.out+dir_out;
+  515   1        pwm_l = -0.86*pid1.out-dir_out;
+  516   1        MotorCtrl(pwm_r, pwm_l);
+  517   1        Speedshow(pwm_l,pwm_r,enc1,enc2);
+  518   1      }
+
+
+Module Information          Static   Overlayable
+------------------------------------------------
+  code size            =      1029     ------
+  ecode size           =    ------     ------
+  data size            =    ------     ------
+  idata size           =    ------     ------
+  pdata size           =    ------     ------
+  xdata size           =    ------     ------
+  xdata-const size     =    ------     ------
+  edata size           =        56         34
+  bit size             =    ------     ------
+  ebit size            =    ------     ------
+  bitaddressable size  =    ------     ------
+  ebitaddressable size =    ------     ------
+  far data size        =    ------     ------
+  huge data size       =    ------     ------
+  const size           =    ------     ------
+  hconst size          =        40     ------
+End of Module Information.
+
+
+C251 COMPILATION COMPLETE.  3 WARNING(S),  0 ERROR(S)

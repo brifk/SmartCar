@@ -1,0 +1,327 @@
+C251 COMPILER V5.60.0,  LQ_TIMER                                                           13/07/24  23:46:41  PAGE 1   
+
+
+C251 COMPILER V5.60.0, COMPILATION OF MODULE LQ_TIMER
+OBJECT MODULE PLACED IN .\Objects\LQ_TIMER.obj
+COMPILER INVOKED BY: E:\Keil_v5\C251\BIN\C251.EXE LQ_lib\driver\LQ_TIMER.c XSMALL INTR2 BROWSE INCDIR(.\user;.\LQ_lib\ap
+                    -p;.\LQ_lib\ddc;.\LQ_lib\driver) DEBUG PRINT(.\Listings\LQ_TIMER.lst) TABS(2) OBJECT(.\Objects\LQ_TIMER.obj) 
+
+stmt  level    source
+
+    1          /*LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL
+    2           【平    台】北京龙邱智能科技STC32G12K128 LQFP64核心板
+    3           【编    写】chiusir
+    4           【E-mail  】chiusir@163.com
+    5           【软件版本】V1.1 版权所有，单位使用请先联系授权
+    6           【最后更新】2022年3月8日
+    7           【相关信息参考下列地址】
+    8           【网    站】http://www.lqist.cn
+    9           【淘宝店铺】http://longqiu.taobao.com
+   10           ------------------------------------------------
+   11           【IDE】STC32
+   12           【Target 】 keil5.2及以上
+   13           【SYS PLL】 35MHz使用内部晶振，通过
+   14          =================================================================
+   15          stc-isp下载时, 选择时钟 35MHZ
+   16          QQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQ*/
+   17          
+   18          #include "include.h"
+   19          
+   20          #define Timer0_Int_Freq  1000
+   21          #define Timer1_Int_Freq  1000
+   22          #define Timer2_Int_Freq  100
+   23          
+   24          #define Timer0_Reload   (MAIN_Fosc /Timer0_Int_Freq)      //Timer 0 中断频率, n次/秒
+   25          #define Timer1_Reload   (MAIN_Fosc /Timer1_Int_Freq)      //Timer 1 中断频率, n次/秒
+   26          #define Timer2_Reload   (MAIN_Fosc /Timer2_Int_Freq)      //Timer 2 中断频率, n次/秒
+   27          #define Timer3_Reload   (MAIN_Fosc / 400)                 //Timer 3 中断频率, 400次/秒
+   28          #define Timer4_Reload   (MAIN_Fosc / 500)                 //Timer 4 中断频率, 500次/秒
+   29          
+   30          //延时函数
+   31          void delayms(u16 ms)
+   32          {
+   33   1        u16 i;
+   34   1        do{    
+   35   2          i=MAIN_Fosc/6000;//大约1毫秒
+   36   2          while(--i);
+   37   2        }while(--ms);
+   38   1      }
+   39          //========================================================================
+   40          // 函数: void timer0_int (void) interrupt TMR0_VECTOR
+   41          // 描述: timer0中断函数.
+   42          // 参数: none.
+   43          // 返回: none.
+   44          // 版本: V1.0, 2015-1-12
+   45          //========================================================================
+   46          //void timer0_int (void) interrupt 1
+   47          //{
+   48          //  LED_Ctrl(LED0, RVS);
+   49          //}
+   50          
+   51          //========================================================================
+   52          // 函数: void timer1_int (void) interrupt TMR1_VECTOR
+   53          // 描述: timer1中断函数.
+   54          // 参数: none.
+   55          // 返回: none.
+   56          // 版本: V1.0, 2015-1-12
+   57          //========================================================================
+   58          void timer1_int (void) interrupt 3 
+C251 COMPILER V5.60.0,  LQ_TIMER                                                           13/07/24  23:46:41  PAGE 2   
+
+   59          {
+   60   1        LED_Ctrl(LED0, RVS);
+   61   1      }
+   62          
+   63          //========================================================================
+   64          // 函数: void timer2_int (void) interrupt TMR2_VECTOR
+   65          // 描述: timer2中断函数.
+   66          // 参数: none.
+   67          // 返回: none.
+   68          // 版本: V1.0, 2015-1-12
+   69          //========================================================================
+   70          void timer2_int (void) interrupt 12
+   71          {
+   72   1        LED_Ctrl(LED0, RVS);//测试用
+   73   1      }
+   74          
+   75          //========================================================================
+   76          // 函数: void timer3_int (void) interrupt TMR3_VECTOR
+   77          // 描述: timer2中断函数.
+   78          // 参数: none.
+   79          // 返回: none.
+   80          // 版本: V1.0, 2015-1-12
+   81          //========================================================================
+   82          void timer3_int (void) interrupt 19
+   83          {
+   84   1        LED_Ctrl(LED0, RVS);
+   85   1      }
+   86          
+   87          //========================================================================
+   88          // 函数: void timer4_int (void) interrupt TMR4_VECTOR
+   89          // 描述: timer4中断函数.
+   90          // 参数: none.
+   91          // 返回: none.
+   92          // 版本: V1.0, 2015-1-12
+   93          //========================================================================
+   94          void timer4_int (void) interrupt 20
+   95          {
+   96   1        LED_Ctrl(LED0, RVS);
+   97   1      }
+   98          
+   99          //========================================================================
+  100          // 函数: void   Timer0_init(void)
+  101          // 描述: timer0初始化函数.
+  102          // 参数: none.
+  103          // 返回: none.
+  104          // 版本: V1.0, 2015-1-12
+  105          //========================================================================
+  106          void Timer0_init(void)
+  107          {
+  108   1        TR0 = 0;    //停止计数
+  109   1        
+  110   1      #if (Timer0_Reload < 64)                // 如果用户设置值不合适， 则不启动定时器
+                 #error "Timer0设置的中断过快!"
+                   
+               #elif ((Timer0_Reload/12) < 65536UL)    // 如果用户设置值不合适， 则不启动定时器
+  114   1        ET0 = 1;                              //允许中断
+  115   1        //  PT0 = 1;                          //高优先级中断
+  116   1        TMOD &= ~0x03;
+  117   1        TMOD |= 0;                            //工作模式, 0: 16位自动重装, 1: 16位定时/计数, 2: 8位自动重装, 3:
+             - 16位自动重装, 不可屏蔽中断
+  118   1        //  TMOD |=  0x04;                    //对外计数或分频
+  119   1        TMOD &= ~0x04;                        //定时
+  120   1        //  INTCLKO |=  0x01;                 //输出时钟
+  121   1        INTCLKO &= ~0x01;                     //不输出时钟
+  122   1        
+  123   1        #if (Timer0_Reload < 65536UL)
+C251 COMPILER V5.60.0,  LQ_TIMER                                                           13/07/24  23:46:41  PAGE 3   
+
+  124   1          AUXR |=  0x80;                        //1T mode
+  125   1          TH0 = (u8)((65536UL - Timer0_Reload) / 256);
+  126   1          TL0 = (u8)((65536UL - Timer0_Reload) % 256);
+  127   1        #else
+                   AUXR &= ~0x80;  //12T mode
+                   TH0 = (u8)((65536UL - Timer0_Reload/12) / 256);
+                   TL0 = (u8)((65536UL - Timer0_Reload/12) % 256);
+                 #endif
+  132   1        
+  133   1        TR0 = 1;                              //开始运行
+  134   1        
+  135   1      #else
+                 #error "Timer0设置的中断过慢!"
+               #endif
+  138   1      }
+  139          
+  140          //========================================================================
+  141          // 函数: void   Timer1_init(void)
+  142          // 描述: timer1初始化函数.
+  143          // 参数: none.
+  144          // 返回: none.
+  145          // 版本: V1.0, 2015-1-12
+  146          //========================================================================
+  147          void    Timer1_init(void)
+  148          {
+  149   1        TR1 = 0;                               //停止计数
+  150   1        
+  151   1      #if (Timer1_Reload < 64)                 // 如果用户设置值不合适， 则不启动定时器
+               #error "Timer1设置的中断过快!"
+                 
+               #elif ((Timer1_Reload/12) < 65536UL)     // 如果用户设置值不合适， 则不启动定时器
+  155   1        ET1 = 1;                               //允许中断
+  156   1        //  PT1 = 1;                           //高优先级中断
+  157   1        TMOD &= ~0x30;
+  158   1        TMOD |= (0 << 4);                      //工作模式, 0: 16位自动重装, 1: 16位定时/计数, 2: 8位自动重装
+  159   1        //  TMOD |=  0x40;                     //对外计数或分频
+  160   1        TMOD &= ~0x40;  //定时
+  161   1        //  INTCLKO |=  0x02;                  //输出时钟
+  162   1        INTCLKO &= ~0x02;                      //不输出时钟
+  163   1        
+  164   1      #if (Timer1_Reload < 65536UL)
+  165   1        AUXR |=  0x40;                         //1T mode
+  166   1        TH1 = (u8)((65536UL - Timer1_Reload) / 256);
+  167   1        TL1 = (u8)((65536UL - Timer1_Reload) % 256);
+  168   1      #else
+                 AUXR &= ~0x40;                         //12T mode
+                 TH1 = (u8)((65536UL - Timer1_Reload/12) / 256);
+                 TL1 = (u8)((65536UL - Timer1_Reload/12) % 256);
+               #endif
+  173   1        
+  174   1        TR1 = 1;                               //开始运行
+  175   1        
+  176   1      #else
+               #error "Timer1设置的中断过慢!"
+               #endif
+  179   1      }
+  180          
+  181          //========================================================================
+  182          // 函数: void   Timer2_init(void)
+  183          // 描述: timer2初始化函数.
+  184          // 参数: none.
+  185          // 返回: none.
+  186          // 版本: V1.0, 2015-1-12
+  187          //========================================================================
+  188          void    Timer2_init(void)
+  189          {
+C251 COMPILER V5.60.0,  LQ_TIMER                                                           13/07/24  23:46:41  PAGE 4   
+
+  190   1        AUXR &= ~0x1c;                         //停止计数, 定时模式, 12T模式
+  191   1         
+  192   1      #if (Timer2_Reload < 64)                 // 如果用户设置值不合适， 则不启动定时器
+               #error "Timer2设置的中断过快!"
+                 
+               #elif ((Timer2_Reload/12) < 65536UL)     // 如果用户设置值不合适， 则不启动定时器
+  196   1      //  ET2 = 1;                                //允许中断
+  197   1        //  INTCLKO |=  0x04;                  //输出时钟
+  198   1        INTCLKO &= ~0x04;                      //不输出时钟
+  199   1        
+  200   1      #if (Timer2_Reload < 65536UL)
+                 AUXR |=  (1<<2);                       //1T mode
+                 T2H = (u8)((65536UL - Timer2_Reload) / 256);
+                 T2L = (u8)((65536UL - Timer2_Reload) % 256);
+               #else
+  205   1        T2H = (u8)((65536UL - Timer2_Reload/12) / 256);
+  206   1        T2L = (u8)((65536UL - Timer2_Reload/12) % 256);
+  207   1      #endif
+  208   1        
+  209   1        AUXR |=  (1<<4);                       //开始运行
+  210   1        
+  211   1      #else
+               #error "Timer2设置的中断过慢!"
+               #endif
+  214   1      }
+  215          
+  216          //========================================================================
+  217          // 函数: void   Timer3_init(void)
+  218          // 描述: timer3初始化函数.
+  219          // 参数: none.
+  220          // 返回: none.
+  221          // 版本: V1.0, 2015-1-12
+  222          //========================================================================
+  223          void    Timer3_init(void)
+  224          {
+  225   1        T4T3M &= ~0x0f;                         //停止计数, 定时模式, 12T模式, 不输出时钟
+  226   1        
+  227   1      #if (Timer3_Reload < 64)                  // 如果用户设置值不合适， 则不启动定时器
+               #error "Timer3设置的中断过快!"
+                 
+               #elif ((Timer3_Reload/12) < 65536UL)      // 如果用户设置值不合适， 则不启动定时器
+  231   1      //  ET3 = 1;                                //允许中断
+  232   1        //  T4T3M |=  0x01;                     //输出时钟
+  233   1        //  T4T3M &= ~0x01;                     //不输出时钟
+  234   1        
+  235   1      #if (Timer3_Reload < 65536UL)
+                 T4T3M |=  (1<<1);                       //1T mode
+                 T3H = (u8)((65536UL - Timer3_Reload) / 256);
+                 T3L = (u8)((65536UL - Timer3_Reload) % 256);
+               #else
+  240   1        T3H = (u8)((65536UL - Timer3_Reload/12) / 256);
+  241   1        T3L = (u8)((65536UL - Timer3_Reload/12) % 256);
+  242   1      #endif
+  243   1        
+  244   1        T4T3M |=  (1<<3);                       //开始运行
+  245   1        
+  246   1      #else
+               #error "Timer3设置的中断过慢!"
+               #endif
+  249   1      }
+  250          
+  251          //========================================================================
+  252          // 函数: void   Timer4_init(void)
+  253          // 描述: timer4初始化函数.
+  254          // 参数: none.
+  255          // 返回: none.
+C251 COMPILER V5.60.0,  LQ_TIMER                                                           13/07/24  23:46:41  PAGE 5   
+
+  256          // 版本: V1.0, 2015-1-12
+  257          //========================================================================
+  258          void    Timer4_init(void)
+  259          {
+  260   1        T4T3M &= ~0xf0;                         //停止计数, 定时模式, 12T模式, 不输出时钟
+  261   1        
+  262   1      #if (Timer4_Reload < 64)                  // 如果用户设置值不合适， 则不启动定时器
+               #error "Timer4设置的中断过快!"
+                 
+               #elif ((Timer4_Reload/12) < 65536UL)      // 如果用户设置值不合适， 则不启动定时器
+  266   1      //  ET4 = 1;    //允许中断
+  267   1        //  T4T3M |=  0x10;                     //输出时钟
+  268   1        //  T4T3M &= ~0x10;                     //不输出时钟
+  269   1        
+  270   1      #if (Timer4_Reload < 65536UL)
+                 T4T3M |=  (1<<6);                       //12T mode ;P0.6计数
+                 T4H = (u8)((65536UL - Timer4_Reload) / 256);
+                 T4L = (u8)((65536UL - Timer4_Reload) % 256);
+               #else
+  275   1        T4H = (u8)((65536UL - Timer4_Reload/12) / 256);
+  276   1        T4L = (u8)((65536UL - Timer4_Reload/12) % 256);
+  277   1      #endif
+  278   1        
+  279   1        T4T3M |=  (1<<7);                       //开始运行
+  280   1        
+  281   1      #else
+               #error "Timer4设置的中断过慢!"
+               #endif
+  284   1      }
+
+
+Module Information          Static   Overlayable
+------------------------------------------------
+  code size            =       351     ------
+  ecode size           =    ------     ------
+  data size            =    ------     ------
+  idata size           =    ------     ------
+  pdata size           =    ------     ------
+  xdata size           =    ------     ------
+  xdata-const size     =    ------     ------
+  edata size           =    ------     ------
+  bit size             =    ------     ------
+  ebit size            =    ------     ------
+  bitaddressable size  =    ------     ------
+  ebitaddressable size =    ------     ------
+  far data size        =    ------     ------
+  huge data size       =    ------     ------
+  const size           =    ------     ------
+  hconst size          =    ------     ------
+End of Module Information.
+
+
+C251 COMPILATION COMPLETE.  0 WARNING(S),  0 ERROR(S)
